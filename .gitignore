@@ -1,0 +1,6 @@
+.DS_Store
+.newton/
+.build/
+.swiftpm/
+DerivedData/
+xcuserdata/
