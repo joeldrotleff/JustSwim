@@ -221,14 +221,7 @@ private struct TrafficLightCountdownView: View {
 
     var body: some View {
         HStack(spacing: 6) {
-            HStack(spacing: 5) {
-                lightDot(color: SwimPalette.heartRed, isLit: state.isRedLit)
-                lightDot(color: SwimPalette.workoutYellow, isLit: state.isYellowLit)
-                lightDot(color: SwimPalette.workoutGreen, isLit: state.isGreenLit)
-            }
-            .padding(.horizontal, 8)
-            .padding(.vertical, 6)
-            .background(Color.white.opacity(0.14), in: Capsule())
+            TrafficLightsView(litLight: state.litLight, lightSize: 11)
 
             if state.showsGoText {
                 Text("Go!")
@@ -237,13 +230,5 @@ private struct TrafficLightCountdownView: View {
             }
         }
         .accessibilityLabel(state.showsGoText ? "Go" : "Push-off countdown")
-    }
-
-    private func lightDot(color: Color, isLit: Bool) -> some View {
-        Circle()
-            .fill(isLit ? color : color.opacity(0.24))
-            .frame(width: 11, height: 11)
-            .shadow(color: isLit ? color.opacity(0.75) : .clear, radius: isLit ? 4 : 0)
-            .scaleEffect(isLit ? 1.15 : 1.0)
     }
 }

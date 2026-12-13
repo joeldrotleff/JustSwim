@@ -133,6 +133,8 @@ final class PhoneAppStore {
                 sendCommand(.tapWall(peakAcceleration: peak), label: "Tap Wall")
             case "sidebuttons":
                 sendCommand(.pressSideButtonsEndSet, label: "Side Buttons (End Set)")
+            case "actionbutton":
+                sendCommand(.pressActionButton, label: "Action Button (Start Set)")
             case "endset":
                 sendCommand(.appleEndSet, label: "Apple Ends Set")
             case "advance":

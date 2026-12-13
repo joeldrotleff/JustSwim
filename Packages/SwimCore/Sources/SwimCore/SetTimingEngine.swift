@@ -46,6 +46,7 @@ public struct SetTimingEngine: Sendable {
     public var tapMatchWindowAfterAppleEnd: TimeInterval
     public var sideButtonTapMatchRadius: TimeInterval
     public var pushOffMatchWindowBeforeAppleStart: TimeInterval
+    public var countdownMatchWindowBeforeAppleStart: TimeInterval
     public var calculatingTimeoutSeconds: TimeInterval
 
     public private(set) var phase: SwimSetPhase = .ready
@@ -60,6 +61,7 @@ public struct SetTimingEngine: Sendable {
     private var pendingLapsInCurrentSet: [RawSwimEvent] = []
     private var activePushOffElapsed: TimeInterval?
     private var pendingExplicitSetEndElapsed: TimeInterval?
+    private var pendingCountdownGoElapsed: TimeInterval?
     private var recentAcceptedPushOffs: [PushOffCandidate] = []
     private var recentAcceptedWallTaps: [WallTapCandidate] = []
     private var lastUsedPushOffID: UUID?
@@ -72,6 +74,7 @@ public struct SetTimingEngine: Sendable {
         tapMatchWindowAfterAppleEnd: TimeInterval = 2.0,
         sideButtonTapMatchRadius: TimeInterval = 8.0,
         pushOffMatchWindowBeforeAppleStart: TimeInterval = 12.0,
+        countdownMatchWindowBeforeAppleStart: TimeInterval = 30.0,
         calculatingTimeoutSeconds: TimeInterval = 15.0
     ) {
         self.pool = pool
@@ -80,6 +83,7 @@ public struct SetTimingEngine: Sendable {
         self.tapMatchWindowAfterAppleEnd = tapMatchWindowAfterAppleEnd
         self.sideButtonTapMatchRadius = sideButtonTapMatchRadius
         self.pushOffMatchWindowBeforeAppleStart = pushOffMatchWindowBeforeAppleStart
+        self.countdownMatchWindowBeforeAppleStart = countdownMatchWindowBeforeAppleStart
         self.calculatingTimeoutSeconds = calculatingTimeoutSeconds
     }
 
@@ -109,6 +113,27 @@ public struct SetTimingEngine: Sendable {
     public mutating func recordPushOff(at elapsed: TimeInterval) {
         activePushOffElapsed = elapsed
         phase = .swimming(lapsInCurrentSet: pendingLapsInCurrentSet.count, setStartElapsed: elapsed)
+    }
+
+    public mutating func recordCountdownGo(at elapsed: TimeInterval) {
+        rawEvents.append(
+            RawSwimEvent(
+                kind: .marker,
+                startElapsed: elapsed,
+                endElapsed: elapsed,
+                recordedAtElapsed: elapsed,
+                metadataSummary: ["intent": "actionButtonCountdownGo"]
+            )
+        )
+        pendingCountdownGoElapsed = elapsed
+
+        switch phase {
+        case .ready, .resting:
+            activePushOffElapsed = elapsed
+            phase = .swimming(lapsInCurrentSet: pendingLapsInCurrentSet.count, setStartElapsed: elapsed)
+        case .swimming, .calculating:
+            break
+        }
     }
 
     public mutating func recordPushOffCandidate(_ candidate: PushOffCandidate) {
@@ -275,16 +300,23 @@ public struct SetTimingEngine: Sendable {
         let appleEnd = max(segmentEvent.endElapsed, appleStart)
         let previousSetEnd = completedSets.last?.adjustedEndElapsed ?? 0
 
-        let matchedPushOff = findMatchingPushOff(
-            appleStart: appleStart,
-            lowerBound: previousSetEnd
-        )
-        let startAnchor = matchedPushOff?.elapsed ?? appleStart
-        let startResolution: SetStartResolution = matchedPushOff != nil ? .accelerometerSnapped15s : .appleSnapped15s
+        let countdownGo = matchingCountdownGo(appleStart: appleStart, lowerBound: previousSetEnd)
+        let matchedPushOff = countdownGo == nil
+            ? findMatchingPushOff(appleStart: appleStart, lowerBound: previousSetEnd)
+            : nil
 
-        var adjustedStart = Self.snapToNearest15Seconds(startAnchor)
-        if adjustedStart < previousSetEnd {
-            adjustedStart = max(previousSetEnd, startAnchor)
+        var adjustedStart: TimeInterval
+        let startResolution: SetStartResolution
+        if let countdownGo {
+            adjustedStart = countdownGo
+            startResolution = .actionButtonCountdown
+        } else {
+            let startAnchor = matchedPushOff?.elapsed ?? appleStart
+            startResolution = matchedPushOff != nil ? .accelerometerSnapped15s : .appleSnapped15s
+            adjustedStart = Self.snapToNearest15Seconds(startAnchor)
+            if adjustedStart < previousSetEnd {
+                adjustedStart = max(previousSetEnd, startAnchor)
+            }
         }
 
         let explicitEnd = pendingExplicitSetEndElapsed
@@ -371,7 +403,17 @@ public struct SetTimingEngine: Sendable {
         pendingLapsInCurrentSet.removeAll()
         activePushOffElapsed = nil
         pendingExplicitSetEndElapsed = nil
-        phase = .resting(lastSet: completedSet)
+        if countdownGo != nil {
+            pendingCountdownGoElapsed = nil
+        }
+
+        if let nextSetGo = pendingCountdownGoElapsed, nextSetGo > appleStart + 2.0 {
+            activePushOffElapsed = nextSetGo
+            phase = .swimming(lapsInCurrentSet: 0, setStartElapsed: nextSetGo)
+        } else {
+            pendingCountdownGoElapsed = nil
+            phase = .resting(lastSet: completedSet)
+        }
 
         return SetFinalizationResult(
             completedSet: completedSet,
@@ -381,6 +423,17 @@ public struct SetTimingEngine: Sendable {
 
     private mutating func recomputeBestPace() {
         bestPacePer100 = completedSets.compactMap(\.pacePer100).min()
+    }
+
+    private func matchingCountdownGo(appleStart: TimeInterval, lowerBound: TimeInterval) -> TimeInterval? {
+        guard let go = pendingCountdownGoElapsed,
+              go >= lowerBound,
+              go <= appleStart + 2.0,
+              appleStart - go <= countdownMatchWindowBeforeAppleStart
+        else {
+            return nil
+        }
+        return go
     }
 
     private func findMatchingPushOff(

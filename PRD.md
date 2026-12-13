@@ -12,6 +12,7 @@ Apple Watch's Pool Swim workout detects set start and end late, so set times and
 ## Set Timing
 - **Start:** snap the set start to the nearest `:00/:15/:30/:45` of the workout clock. The anchor is an accelerometer push-off spike within 12 s before Apple's start, or Apple's start if there is none.
 - **Push-off cue:** a traffic-light countdown (red → yellow → green "Go!") is shown in the 4 s before each 15-second mark.
+- **Start, Action button (Apple Watch Ultra):** pressing the Action button shows a full-screen 3-2-1 traffic light (red at 3 and 2, yellow at 1, green "GO") with a haptic each second. The GO time is the exact set start, with no 15-second snap, when Apple's set start comes within 30 s after it. If no workout is running, the press starts one first. Requires Settings > Action Button > Workout > JustSwim.
 - **End, hands-free:** the swimmer taps the wall with the watch hand. An accepted accelerometer tap within 20 s before or 2 s after Apple's set end becomes the set end time.
 - **End, side buttons:** pressing Digital Crown + Side Button marks the set end explicitly. The nearest wall tap within 8 s is used, or the button time if there is none. A press up to 6 s after Apple has already closed the set still corrects that set.
 - **Fallback:** with no tap, Apple's end time is used and the watch shows "Tap not detected".

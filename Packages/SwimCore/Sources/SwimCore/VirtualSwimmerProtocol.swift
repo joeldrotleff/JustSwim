@@ -40,6 +40,7 @@ public enum VirtualSwimmerCommand: Codable, Equatable, Sendable {
     case completeLap(stroke: SwimStrokeStyle)
     case tapWall(peakAcceleration: Double)
     case pressSideButtonsEndSet
+    case pressActionButton
     case appleEndSet
     case setHeartRate(Double)
     case advanceClock(seconds: TimeInterval)

@@ -151,9 +151,11 @@ public struct PushOffCandidate: Codable, Equatable, Sendable, Identifiable {
 public enum SetStartResolution: String, Codable, Sendable, Hashable {
     case accelerometerSnapped15s
     case appleSnapped15s
+    case actionButtonCountdown
 
     public var displayName: String {
         switch self {
+        case .actionButtonCountdown: "Action button countdown"
         case .accelerometerSnapped15s: "Accelerometer + 15s clock"
         case .appleSnapped15s: "Apple start + 15s clock"
         }

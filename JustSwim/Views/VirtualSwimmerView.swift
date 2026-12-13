@@ -281,6 +281,15 @@ struct VirtualSwimmerView: View {
             }
 
             Button {
+                store.sendCommand(.pressActionButton, label: "Action Button (Start Set)")
+            } label: {
+                Label("Press Action Button (3-2-1 Set Start)", systemImage: "button.angledtop.vertical.left.press.fill")
+                    .frame(maxWidth: .infinity, alignment: .leading)
+            }
+            .buttonStyle(.borderedProminent)
+            .tint(.green)
+
+            Button {
                 store.sendCommand(.pressSideButtonsEndSet, label: "Side Buttons (End Set)")
             } label: {
                 Label("Press Side Buttons (End Set -> Nearest Tap)", systemImage: "button.vertical.right.press.fill")

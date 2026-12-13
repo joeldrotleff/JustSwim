@@ -18,6 +18,7 @@ final class WatchWorkoutStore {
     var heartRateTracker: HeartRateZoneTracker
     var lastEndedWorkout: WorkoutDebugRecord?
     var statusNotice: String?
+    var setStartCountdown: SetStartCountdown?
 
     private let settingsStorage = WatchSettingsStorage()
     private let bridge = WatchBridgeClient()
@@ -34,6 +35,7 @@ final class WatchWorkoutStore {
     private var timerTask: Task<Void, Never>?
     private var scenarioTask: Task<Void, Never>?
     private var noticeClearTask: Task<Void, Never>?
+    private var setCountdownTask: Task<Void, Never>?
     private var lastSnapshotPushTime: TimeInterval = -1
     private var lastElapsedSnapshot = ElapsedClockBox()
 
@@ -190,6 +192,7 @@ final class WatchWorkoutStore {
                     let startDate = try await self.healthKit.startPoolSwim(pool: currentPool)
                     self.workoutStartDate = startDate
                     self.enableWaterLockIfAllowed()
+                    StartPoolSwimIntent.donateActionButtonCountdown()
                 } catch {
                     self.showNotice("HealthKit: \(error.localizedDescription)")
                 }
@@ -256,9 +259,45 @@ final class WatchWorkoutStore {
         pushSnapshot(force: true)
     }
 
+    func startSetCountdown() {
+        guard setCountdownTask == nil else { return }
+        if !isWorkoutActive {
+            startWorkout()
+        } else if isPaused {
+            togglePause()
+        }
+        setCountdownTask = Task { @MainActor [weak self] in
+            await self?.runSetCountdown()
+            self?.setCountdownTask = nil
+        }
+    }
+
+    private func runSetCountdown() async {
+        for secondsLeft in stride(from: SetStartCountdown.startingSeconds, to: 0, by: -1) {
+            setStartCountdown = SetStartCountdown(secondsLeft: secondsLeft)
+            WKInterfaceDevice.current().play(.click)
+            try? await Task.sleep(for: .seconds(1))
+            guard !Task.isCancelled, isWorkoutActive else {
+                setStartCountdown = nil
+                return
+            }
+        }
+        setStartCountdown = SetStartCountdown(secondsLeft: 0)
+        engine.recordCountdownGo(at: currentElapsed)
+        WKInterfaceDevice.current().play(.start)
+        pushSnapshot(force: true)
+        try? await Task.sleep(for: .seconds(1))
+        setStartCountdown = nil
+    }
+
+    private var currentElapsed: TimeInterval {
+        isActiveSessionRealHealthKit ? healthKit.liveElapsedTime ?? elapsed : elapsed
+    }
+
     func endWorkout() {
         guard isWorkoutActive else { return }
         scenarioTask?.cancel()
+        setCountdownTask?.cancel()
         timerTask?.cancel()
         timerTask = nil
 
@@ -346,6 +385,8 @@ final class WatchWorkoutStore {
             simulateWallTap(peakAcceleration: peakAcceleration)
         case .pressSideButtonsEndSet:
             handleSideButtonsSetEnd()
+        case .pressActionButton:
+            startSetCountdown()
         case .appleEndSet:
             simulateAppleEndSet()
         case let .setHeartRate(bpm):
