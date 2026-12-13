@@ -90,6 +90,10 @@
           "package": "SwimCore",
           "product-name": "SwimCore",
           "build-phase": { "build-phase": "frameworks" },
+        }, {
+          "package": "SwimCore",
+          "product-name": "SwimHealthKit",
+          "build-phase": { "build-phase": "frameworks" },
         },
       ],
       "build-settings": {

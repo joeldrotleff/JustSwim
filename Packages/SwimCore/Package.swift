@@ -13,14 +13,30 @@ let package = Package(
             name: "SwimCore",
             targets: ["SwimCore"]
         ),
+        .library(
+            name: "SwimHealthKit",
+            targets: ["SwimHealthKit"]
+        ),
     ],
     targets: [
         .target(
             name: "SwimCore"
         ),
+        .target(
+            name: "SwimHealthKit",
+            dependencies: ["SwimCore"]
+        ),
+        .target(
+            name: "ObjCExceptionCatcher",
+            path: "Tests/ObjCExceptionCatcher"
+        ),
         .testTarget(
             name: "SwimCoreTests",
             dependencies: ["SwimCore"]
+        ),
+        .testTarget(
+            name: "SwimHealthKitTests",
+            dependencies: ["SwimHealthKit", "ObjCExceptionCatcher"]
         ),
     ]
 )

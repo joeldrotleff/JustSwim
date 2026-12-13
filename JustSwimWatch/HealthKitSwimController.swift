@@ -1,6 +1,7 @@
 import Foundation
 import HealthKit
 import SwimCore
+import SwimHealthKit
 
 @MainActor
 final class HealthKitSwimController: NSObject {
@@ -165,23 +166,9 @@ final class HealthKitSwimController: NSObject {
         let now = Date()
 
         let hkEvents: [HKWorkoutEvent] = intervals.compactMap { interval in
-            let eventType: HKWorkoutEventType
-            switch interval.kind {
-            case .lap: eventType = .lap
-            case .segment: eventType = .segment
-            default: return nil
-            }
-
             let startDate = max(workoutStartDate, min(now, date(forElapsed: interval.startElapsed)))
             let endDate = max(startDate, min(now, date(forElapsed: interval.endElapsed)))
-            let metadata: [String: Any] = [
-                HKMetadataKeySwimmingStrokeStyle: Self.hkStrokeStyle(from: interval.strokeStyle).rawValue,
-            ]
-            return HKWorkoutEvent(
-                type: eventType,
-                dateInterval: DateInterval(start: startDate, end: endDate),
-                metadata: metadata
-            )
+            return interval.healthKitEvent(start: startDate, end: endDate)
         }
 
         guard !hkEvents.isEmpty else { return }
@@ -328,18 +315,6 @@ final class HealthKitSwimController: NSObject {
         case .butterfly: return .butterfly
         case .kickboard: return .kickboard
         @unknown default: return .unknown
-        }
-    }
-
-    private nonisolated static func hkStrokeStyle(from stroke: SwimStrokeStyle) -> HKSwimmingStrokeStyle {
-        switch stroke {
-        case .unknown: .unknown
-        case .mixed: .mixed
-        case .freestyle: .freestyle
-        case .backstroke: .backstroke
-        case .breaststroke: .breaststroke
-        case .butterfly: .butterfly
-        case .kickboard: .kickboard
         }
     }
 
