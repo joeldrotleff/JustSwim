@@ -20,7 +20,7 @@ struct StartPoolSwimIntent: StartWorkoutIntent {
     @Parameter(title: "Workout")
     var workoutStyle: SwimWorkoutStyle
 
-    @Dependency private var store: WatchWorkoutStore
+    @Dependency private var store: WorkoutStore
 
     init() {
         workoutStyle = .poolSwim
@@ -48,7 +48,7 @@ struct StartSetCountdownIntent: AppIntent {
     static let title: LocalizedStringResource = "Start Set Countdown"
     static let openAppWhenRun = true
 
-    @Dependency private var store: WatchWorkoutStore
+    @Dependency private var store: WorkoutStore
 
     @MainActor
     func perform() async throws -> some IntentResult {

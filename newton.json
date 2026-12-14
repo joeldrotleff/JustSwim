@@ -1,6 +1,5 @@
 {
-  "platform": "ios",
-  "scheme": "JustSwim",
-  "project": "JustSwim.xcodeproj",
-  "preferredSimulator": "JustSwim-iPhone"
+  "platform": "macos",
+  "scheme": "JustSwimSimulator",
+  "project": "JustSwim.xcodeproj"
 }

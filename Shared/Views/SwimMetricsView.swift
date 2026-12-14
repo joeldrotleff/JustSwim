@@ -2,7 +2,7 @@ import SwiftUI
 import SwimCore
 
 struct SwimMetricsView: View {
-    @Environment(WatchWorkoutStore.self) private var store
+    @Environment(WorkoutStore.self) private var store
     @Environment(\.isLuminanceReduced) private var isLuminanceReduced
 
     var body: some View {
@@ -52,14 +52,7 @@ struct SwimMetricsView: View {
         let countdown = store.intervalCountdown
 
         return HStack(alignment: .center, spacing: 8) {
-            Circle()
-                .fill(SwimPalette.workoutBadgeFill)
-                .frame(width: 38, height: 38)
-                .overlay {
-                    Image(systemName: "figure.pool.swim")
-                        .font(.system(size: 18, weight: .semibold))
-                        .foregroundStyle(SwimPalette.workoutGreen)
-                }
+            DuckBadge(size: 38)
 
             if countdown.isVisible, !isLuminanceReduced {
                 TrafficLightCountdownView(state: countdown)
@@ -81,7 +74,21 @@ struct SwimMetricsView: View {
     }
 
     private var elapsedRow: some View {
-        Text(SwimFormatting.formatElapsedTime(store.elapsed))
+        let now = Date.now
+        let schedule = WorkoutTimerSchedule(
+            workoutClockZero: now.addingTimeInterval(-store.elapsed(at: now)),
+            isPaused: store.isPaused
+        )
+        return TimelineView(schedule) { context in
+            elapsedText(
+                store.elapsed(at: context.date),
+                showsHundredths: context.cadence == .live && !isLuminanceReduced
+            )
+        }
+    }
+
+    private func elapsedText(_ elapsed: TimeInterval, showsHundredths: Bool) -> some View {
+        Text(SwimFormatting.formatElapsedTime(elapsed, showsHundredths: showsHundredths))
             .font(.system(size: 36, weight: .semibold, design: .rounded))
             .monospacedDigit()
             .foregroundStyle(SwimPalette.workoutYellow)
@@ -91,29 +98,7 @@ struct SwimMetricsView: View {
 
     private var activeSwimRows: some View {
         VStack(alignment: .leading, spacing: -4) {
-            HStack(alignment: .firstTextBaseline, spacing: 2) {
-                Text("\(currentSetDistance)")
-                    .font(.system(size: 36, weight: .semibold, design: .rounded))
-                    .monospacedDigit()
-                    .foregroundStyle(.white)
-                Text(store.pool.unit.shortLabel.uppercased())
-                    .font(.system(size: 24, weight: .semibold, design: .rounded))
-                    .foregroundStyle(.white)
-            }
-            .lineLimit(1)
-            .minimumScaleFactor(0.75)
-
-            HStack(alignment: .firstTextBaseline, spacing: 2) {
-                Text("\(store.engine.totalLaps)")
-                    .font(.system(size: 36, weight: .semibold, design: .rounded))
-                    .monospacedDigit()
-                    .foregroundStyle(.white)
-                Text(store.engine.totalLaps == 1 ? "LAP" : "LAPS")
-                    .font(.system(size: 24, weight: .semibold, design: .rounded))
-                    .foregroundStyle(.white)
-            }
-            .lineLimit(1)
-            .minimumScaleFactor(0.75)
+            lapsRow
 
             heartRateRow
         }
@@ -121,16 +106,7 @@ struct SwimMetricsView: View {
 
     private var calculatingRows: some View {
         VStack(alignment: .leading, spacing: 2) {
-            HStack(alignment: .firstTextBaseline, spacing: 2) {
-                Text("\(currentSetDistance)")
-                    .font(.system(size: 36, weight: .semibold, design: .rounded))
-                    .monospacedDigit()
-                    .foregroundStyle(.white)
-                Text(store.pool.unit.shortLabel.uppercased())
-                    .font(.system(size: 24, weight: .semibold, design: .rounded))
-                    .foregroundStyle(.white)
-            }
-            .lineLimit(1)
+            lapsRow
 
             HStack(spacing: 8) {
                 if !isLuminanceReduced {
@@ -151,7 +127,7 @@ struct SwimMetricsView: View {
     }
 
     private func restingRows(lastSet: CompletedSwimSet) -> some View {
-        let deltaText = SwimFormatting.formatSignedDelta(lastSet.appleDurationDelta)
+        let deltaText = SwimFormatting.formatSignedDelta(lastSet.correction)
 
         return VStack(alignment: .leading, spacing: 0) {
             HStack(alignment: .firstTextBaseline, spacing: 3) {
@@ -178,16 +154,11 @@ struct SwimMetricsView: View {
             .lineLimit(1)
             .minimumScaleFactor(0.75)
 
-            HStack(spacing: 5) {
-                Text("APPLE")
-                    .font(.system(size: 12, weight: .bold, design: .rounded))
-                    .foregroundStyle(.secondary)
-                Text(deltaText)
-                    .font(.system(size: 14, weight: .semibold, design: .rounded))
-                    .monospacedDigit()
-                    .foregroundStyle(SwimPalette.poolCyan)
-            }
-            .padding(.top, 3)
+            Text(deltaText)
+                .font(.system(size: 14, weight: .semibold, design: .rounded))
+                .monospacedDigit()
+                .foregroundStyle(SwimPalette.poolCyan)
+                .padding(.top, 3)
         }
         .padding(.top, 2)
     }
@@ -206,8 +177,18 @@ struct SwimMetricsView: View {
         .minimumScaleFactor(0.75)
     }
 
-    private var currentSetDistance: Int {
-        store.engine.lapsInCurrentSet * store.pool.length
+    private var lapsRow: some View {
+        HStack(alignment: .firstTextBaseline, spacing: 2) {
+            Text("\(store.engine.totalLaps)")
+                .font(.system(size: 36, weight: .semibold, design: .rounded))
+                .monospacedDigit()
+                .foregroundStyle(.white)
+            Text(store.engine.totalLaps == 1 ? "LAP" : "LAPS")
+                .font(.system(size: 24, weight: .semibold, design: .rounded))
+                .foregroundStyle(.white)
+        }
+        .lineLimit(1)
+        .minimumScaleFactor(0.75)
     }
 
     private var formattedHeartRate: String {
@@ -229,6 +210,6 @@ private struct TrafficLightCountdownView: View {
                     .foregroundStyle(SwimPalette.workoutGreen)
             }
         }
-        .accessibilityLabel(state.showsGoText ? "Go" : "Push-off countdown")
+        .accessibilityLabel(state.showsGoText ? "Go" : "Countdown to the next 15 second mark")
     }
 }

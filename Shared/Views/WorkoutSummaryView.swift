@@ -3,7 +3,7 @@ import SwimCore
 
 struct WorkoutSummaryView: View {
     let record: WorkoutDebugRecord
-    @Environment(WatchWorkoutStore.self) private var store
+    @Environment(WorkoutStore.self) private var store
 
     var body: some View {
         ScrollView {

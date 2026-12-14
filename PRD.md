@@ -4,25 +4,28 @@
 Apple Watch's Pool Swim workout detects set start and end late, so set times and pace are off by seconds. JustSwim is a personal watchOS pool swim app that looks like Apple's, fixes the set timing, and saves the corrected sets to Apple Health and Fitness.
 
 ## Platforms & Structure
-- **watchOS app** (`JustSwimWatch`, watchOS 26+): records the workout.
-- **iOS companion** (`JustSwim`, iOS 27+): workout inspector, settings, and Virtual Swimmer controller.
+- **watchOS app** (`JustSwimWatch`, watchOS 26+): a standalone, watch-only app that records the workout. There is no iPhone app.
+- **macOS simulator** (`JustSwimSimulator`, macOS 26+): a testing tool that runs the real watch screens on a virtual watch next to buttons that simulate a swim.
+- **`Shared/`**: the workout store and watch screens, compiled into both apps. Hardware (HealthKit, accelerometer, haptics, Water Lock) sits behind the `WorkoutDevice` protocol: `WatchDevice` on the watch, `SimulatedWatch` on the Mac.
 - **`Packages/SwimCore`**: shared, platform-independent logic with Swift Testing unit tests.
 - Xcode JSON project format (`JustSwim.xcodeproj/project.xcproj`) with folder-synchronized groups. One build configuration; no `#if DEBUG`.
 
 ## Set Timing
-- **Start:** snap the set start to the nearest `:00/:15/:30/:45` of the workout clock. The anchor is an accelerometer push-off spike within 12 s before Apple's start, or Apple's start if there is none.
-- **Push-off cue:** a traffic-light countdown (red → yellow → green "Go!") is shown in the 4 s before each 15-second mark.
-- **Start, Action button (Apple Watch Ultra):** pressing the Action button shows a full-screen 3-2-1 traffic light (red at 3 and 2, yellow at 1, green "GO") with a haptic each second. The GO time is the exact set start, with no 15-second snap, when Apple's set start comes within 30 s after it. If no workout is running, the press starts one first. Requires Settings > Action Button > Workout > JustSwim.
-- **End, hands-free:** the swimmer taps the wall with the watch hand. An accepted accelerometer tap within 20 s before or 2 s after Apple's set end becomes the set end time.
+- **Start:** Apple's set start, snapped to the nearest `:00/:15/:30/:45` of the workout clock.
+- **Push-off cue:** while resting, a traffic-light countdown is shown before each 15-second mark: red, yellow and green one second each in the 3 s before the mark, then "Go!" at the mark. It hides once Apple counts the first lap.
+- **Start, Action button (Apple Watch Ultra):** pressing the Action button shows a full-screen 3-2-1 traffic light (red at 3, yellow at 2, green at 1, then "GO") with a haptic each second. The GO time is the exact set start, with no 15-second snap, when Apple's set start comes within 30 s after it. If no workout is running, the press starts one first. Requires Settings > Action Button > Workout > JustSwim.
+- **End, hands-free:** the swimmer taps the wall with the watch hand. An accepted accelerometer tap within 20 s before or 6 s after Apple's set end becomes the set end time, in either order: if Apple closes the set first, a tap up to 6 s after Apple's end time still corrects it.
 - **End, side buttons:** pressing Digital Crown + Side Button marks the set end explicitly. The nearest wall tap within 8 s is used, or the button time if there is none. A press up to 6 s after Apple has already closed the set still corrects that set.
 - **Fallback:** with no tap, Apple's end time is used and the watch shows "Tap not detected".
+- Corrected events are written to HealthKit 6 s after each set closes, so a late tap or side-button press can still change them.
 - After a tap or button press, the watch shows "Calculating..." until Apple closes the set (15 s timeout).
 - Corrected lap and segment events are written to the HealthKit workout. Apple's own event collection is turned off (`shouldCollectWorkoutEvents = false`).
 
 ## Watch UI
-- **Start screen:** pool length and unit (default 25 yd; presets 25 yd, 25 m, 50 m, or a custom length), then Start.
-- **Live metrics:** elapsed clock, set distance, total laps, heart rate, paused state.
-- **Rest view:** last set's pace per 100 (yd/m), best pace of the workout, set distance and time, and how far the corrected time differs from Apple's (e.g. `+0.3s`).
+- **Start screen:** the duck mascot bobs on a full-width animated wave, with Start in the water. Pool length and unit sit under the title (default 25 yd; presets 25 yd, 25 m, 50 m, or a custom length; tap the pool length to change it).
+- **Duck badge:** the top-left badge on the workout pages is a small duck bobbing on a wave. Animation stops on the always-on display and with Reduce Motion.
+- **Live metrics:** elapsed clock (read from the HealthKit workout clock each frame; hundredths of a second with the wrist raised, whole seconds on the dimmed screen), total laps, heart rate, paused state.
+- **Rest view:** last set's pace per 100 (yd/m), best pace of the workout, set distance and time, and the correction: corrected time minus Apple's time (e.g. `+0.3s` when Apple undercounted).
 - **Heart Rate Zones page:** 5 zones with time in each. Zones come from watchOS 27's preferred workout zones when available; otherwise they use heart-rate reserve from resting HR and estimated max HR (settings overrides take priority).
 - **Controls page:** End, Pause/Resume, Water Lock. Water Lock turns on automatically at start and resume.
 - **Summary:** total time, distance, best pace, sets, average heart rate.
@@ -31,28 +34,22 @@ Apple Watch's Pool Swim workout detects set start and end late, so set times and
 
 ## Sensor Logging
 - Accelerometer at 50 Hz, written to a CSV file on the watch for each workout.
-- Every push-off and wall-tap spike is logged, including near misses below the threshold.
+- Every wall-tap spike is logged, including near misses below the threshold.
 - Every raw Apple workout event is logged.
-- The CSV and a JSON workout record are sent to the iPhone with `WCSession.transferFile`.
+- The CSV and a JSON workout record are saved in the watch app's `Application Support/JustSwim/Recordings` folder. Download them from the app container in Xcode's Devices window.
 
-## iOS Companion
-- **Workouts list:** all synced workouts; Debug Mode workouts are tagged "SIMULATED".
-- **Workout detail:** summary; Apple raw vs. corrected time for each set, with how the start and end were chosen; push-off and wall-tap candidates; raw HealthKit events; Share Sheet export of the CSV and JSON.
-- **Settings** (synced to the watch): default pool, wall-tap threshold (1.5–6.0 g, default 3.2), push-off threshold (1.3–4.0 g, default 2.0), tap cooldown (0.5–4.0 s, default 1.5). The settings model also has resting/max HR overrides, but they have no UI yet.
-
-## Debug Mode & Virtual Swimmer
-- A runtime toggle in the iOS app, synced to the watch over WatchConnectivity. It cannot be changed during a workout. Works in Simulator and on real hardware.
-- In Debug Mode the watch runs a simulated engine. Nothing is written to HealthKit, and Water Lock is skipped.
-- The iOS controller can send these commands:
-  - start, pause/resume, and end the workout
-  - push off, complete a lap (choose the stroke), tap the wall (adjustable g)
-  - side buttons end set, Apple ends set
-  - set heart rate, jump the clock
-  - run scripted scenarios: tap + side buttons, long underwater glide, 4 × 25 hands-free, missed tap
-- Simulated taps and push-offs go through the same detectors as real sensor data.
+## Mac Simulator
+- One window: the virtual watch on the left, swim controls on the right. The watch screen is interactive (Start, pool picker, End, Pause, Done), with a page picker for Controls, Metrics and Heart Rate, and an Always-on display toggle.
+- "Watch output" lists haptics, Water Lock and HealthKit saves as they happen.
+- Controls, each with a one-key shortcut:
+  - **Swim:** Action button (3-2-1); Push off (Apple's set starts at that moment, so the only start correction is the snap to the 15-second clock); Swim a lap (moves the clock forward by the lap time, then Apple counts the lap)
+  - **End set:** one button. The swimmer taps the wall, and a setting controls how early or late Apple detects the end (−5 s to +5 s). Late: the tap comes first and Apple follows after that many seconds. Early: Apple closes the set first. Side-button and missed-tap endings are covered by the scripted sets.
+  - **Clock and heart rate:** Skip to next countdown, heart rate slider
+  - **Scripted sets:** wall tap then side buttons, long underwater glide, 4 laps hands-free, tap not detected
+- Simulated taps go through the same detector as real sensor data, and simulated Apple events go through the same path as HealthKit events. Nothing is written to HealthKit.
 
 ## Open Work
-- Record real pool workouts on a physical Apple Watch and sync the logs.
+- Record real pool workouts on a physical Apple Watch and pull the logs from the app container.
 - Check which raw `HKWorkoutEvent` types and timing Apple actually emits, and how Fitness shows the corrected sets.
-- Tune the wall-tap and push-off thresholds and filtering from the real accelerometer logs.
-- Add UI for the resting/max heart rate overrides.
+- Tune the wall-tap threshold and filtering from the real accelerometer logs.
+- Add UI for the tap threshold and the resting/max heart rate overrides (the iPhone settings screen was removed; the defaults apply).

@@ -2,20 +2,13 @@ import SwiftUI
 import SwimCore
 
 struct HeartRateZonesView: View {
-    @Environment(WatchWorkoutStore.self) private var store
+    @Environment(WorkoutStore.self) private var store
     @Environment(\.isLuminanceReduced) private var isLuminanceReduced
 
     var body: some View {
         VStack(alignment: .leading, spacing: 0) {
             HStack(alignment: .center) {
-                Circle()
-                    .fill(SwimPalette.workoutBadgeFill)
-                    .frame(width: 34, height: 34)
-                    .overlay {
-                        Image(systemName: "figure.pool.swim")
-                            .font(.system(size: 16, weight: .semibold))
-                            .foregroundStyle(SwimPalette.workoutGreen)
-                    }
+                DuckBadge(size: 34)
 
                 Spacer()
             }

@@ -6,11 +6,11 @@ import Testing
 struct ActionButtonCountdownTests {
     private let pool = PoolConfiguration(length: 25, unit: .yards)
 
-    @Test("Shows red at 3 and 2, yellow at 1, and green with GO")
+    @Test("Shows red at 3, yellow at 2, green at 1, then GO")
     func showsTrafficLightForEachSecond() {
         let steps = [3, 2, 1, 0].map(SetStartCountdown.init(secondsLeft:))
 
-        #expect(steps.map(\.litLight) == [.red, .red, .yellow, .green])
+        #expect(steps.map(\.litLight) == [.red, .yellow, .green, .green])
         #expect(steps.map(\.label) == ["3", "2", "1", "GO"])
     }
 

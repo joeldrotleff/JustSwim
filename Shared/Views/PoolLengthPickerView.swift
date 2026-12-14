@@ -2,7 +2,7 @@ import SwiftUI
 import SwimCore
 
 struct PoolLengthPickerView: View {
-    @Environment(WatchWorkoutStore.self) private var store
+    @Environment(WorkoutStore.self) private var store
     @Environment(\.dismiss) private var dismiss
 
     @State private var length: Int = 25

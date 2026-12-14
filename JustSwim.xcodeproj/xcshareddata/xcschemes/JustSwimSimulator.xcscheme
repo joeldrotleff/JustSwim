@@ -14,9 +14,9 @@
             buildForAnalyzing = "YES">
             <BuildableReference
                BuildableIdentifier = "primary"
-               BlueprintIdentifier = "5D0A117330C493AE002DD18D"
-               BuildableName = "JustSwim.app"
-               BlueprintName = "JustSwim"
+               BlueprintIdentifier = "7A3C1E2B4F5D6A7B8C9D0E1E"
+               BuildableName = "JustSwimSimulator.app"
+               BlueprintName = "JustSwimSimulator"
                ReferencedContainer = "container:JustSwim.xcodeproj">
             </BuildableReference>
          </BuildActionEntry>
@@ -44,9 +44,8 @@
          runnableDebuggingMode = "0">
          <BuildableReference
             BuildableIdentifier = "primary"
-            BlueprintIdentifier = "5D0A117330C493AE002DD18D"
-            BuildableName = "JustSwim.app"
-            BlueprintName = "JustSwim"
+            BlueprintIdentifier = "7A3C1E2B4F5D6A7B8C9D0E1E"
+            BuildableName = "JustSwimSimulator.app"
             ReferencedContainer = "container:JustSwim.xcodeproj">
          </BuildableReference>
       </BuildableProductRunnable>
@@ -61,9 +60,8 @@
          runnableDebuggingMode = "0">
          <BuildableReference
             BuildableIdentifier = "primary"
-            BlueprintIdentifier = "5D0A117330C493AE002DD18D"
-            BuildableName = "JustSwim.app"
-            BlueprintName = "JustSwim"
+            BlueprintIdentifier = "7A3C1E2B4F5D6A7B8C9D0E1E"
+            BuildableName = "JustSwimSimulator.app"
             ReferencedContainer = "container:JustSwim.xcodeproj">
          </BuildableReference>
       </BuildableProductRunnable>

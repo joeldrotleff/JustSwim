@@ -12,6 +12,12 @@ public enum SwimFormatting {
         return String(format: "%02d:%02d", minutes, secs)
     }
 
+    public static func formatElapsedTime(_ seconds: TimeInterval, showsHundredths: Bool) -> String {
+        guard showsHundredths else { return formatElapsedTime(seconds) }
+        let hundredths = Int((max(0, seconds) * 100).rounded(.down)) % 100
+        return formatElapsedTime(seconds) + String(format: ".%02d", hundredths)
+    }
+
     public static func formatSetDuration(_ seconds: TimeInterval) -> String {
         let clamped = max(0, Int(seconds.rounded()))
         let minutes = clamped / 60
