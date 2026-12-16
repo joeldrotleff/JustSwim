@@ -38,7 +38,7 @@ public struct IntervalCountdownState: Equatable, Sendable {
     }
 
     public var showsGoText: Bool {
-        litLight == .green
+        isVisible && secondsToMark == 0
     }
 
     public static let hidden = IntervalCountdownState(
@@ -51,7 +51,7 @@ public struct IntervalCountdownState: Equatable, Sendable {
     public static func evaluate(
         elapsed: TimeInterval,
         intervalSeconds: TimeInterval = 15.0,
-        leadWindowSeconds: TimeInterval = 4.0,
+        leadWindowSeconds: TimeInterval = 3.0,
         greenHoldSeconds: TimeInterval = 1.5
     ) -> IntervalCountdownState {
         guard elapsed >= 0, intervalSeconds > leadWindowSeconds else {
@@ -78,11 +78,11 @@ public struct IntervalCountdownState: Equatable, Sendable {
 
         let light: LitLight
         if secondsLeft > 2.0 {
-            light = .none
-        } else if secondsLeft > 1.0 {
             light = .red
-        } else {
+        } else if secondsLeft > 1.0 {
             light = .yellow
+        } else {
+            light = .green
         }
 
         return IntervalCountdownState(

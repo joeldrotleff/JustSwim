@@ -15,8 +15,8 @@ public struct SetStartCountdown: Equatable, Sendable {
 
     public var litLight: IntervalCountdownState.LitLight {
         switch secondsLeft {
-        case 2...: .red
-        case 1: .yellow
+        case 3...: .red
+        case 2: .yellow
         default: .green
         }
     }

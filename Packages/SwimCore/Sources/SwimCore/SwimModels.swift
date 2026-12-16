@@ -123,40 +123,13 @@ public struct WallTapCandidate: Codable, Equatable, Sendable, Identifiable {
     }
 }
 
-public struct PushOffCandidate: Codable, Equatable, Sendable, Identifiable {
-    public let id: UUID
-    public let elapsed: TimeInterval
-    public let peakAcceleration: Double
-    public let thresholdUsed: Double
-    public let accepted: Bool
-    public let source: WallTapSource
-
-    public init(
-        id: UUID = UUID(),
-        elapsed: TimeInterval,
-        peakAcceleration: Double,
-        thresholdUsed: Double,
-        accepted: Bool,
-        source: WallTapSource
-    ) {
-        self.id = id
-        self.elapsed = elapsed
-        self.peakAcceleration = peakAcceleration
-        self.thresholdUsed = thresholdUsed
-        self.accepted = accepted
-        self.source = source
-    }
-}
-
 public enum SetStartResolution: String, Codable, Sendable, Hashable {
-    case accelerometerSnapped15s
     case appleSnapped15s
     case actionButtonCountdown
 
     public var displayName: String {
         switch self {
         case .actionButtonCountdown: "Action button countdown"
-        case .accelerometerSnapped15s: "Accelerometer + 15s clock"
         case .appleSnapped15s: "Apple start + 15s clock"
         }
     }
@@ -188,7 +161,6 @@ public struct CompletedSwimSet: Codable, Equatable, Sendable, Identifiable {
     public let appleEndElapsed: TimeInterval
     public let adjustedStartElapsed: TimeInterval
     public let adjustedEndElapsed: TimeInterval
-    public let pushOffClueElapsed: TimeInterval?
     public let startResolution: SetStartResolution
     public let explicitEndSignalElapsed: TimeInterval?
     public let wallTapElapsed: TimeInterval?
@@ -207,7 +179,6 @@ public struct CompletedSwimSet: Codable, Equatable, Sendable, Identifiable {
         appleEndElapsed: TimeInterval,
         adjustedStartElapsed: TimeInterval,
         adjustedEndElapsed: TimeInterval,
-        pushOffClueElapsed: TimeInterval? = nil,
         startResolution: SetStartResolution = .appleSnapped15s,
         explicitEndSignalElapsed: TimeInterval? = nil,
         wallTapElapsed: TimeInterval?,
@@ -225,7 +196,6 @@ public struct CompletedSwimSet: Codable, Equatable, Sendable, Identifiable {
         self.appleEndElapsed = appleEndElapsed
         self.adjustedStartElapsed = adjustedStartElapsed
         self.adjustedEndElapsed = adjustedEndElapsed
-        self.pushOffClueElapsed = pushOffClueElapsed
         self.startResolution = startResolution
         self.explicitEndSignalElapsed = explicitEndSignalElapsed
         self.wallTapElapsed = wallTapElapsed
@@ -243,8 +213,8 @@ public struct CompletedSwimSet: Codable, Equatable, Sendable, Identifiable {
         max(0, adjustedEndElapsed - adjustedStartElapsed)
     }
 
-    public var appleDurationDelta: TimeInterval {
-        appleDuration - adjustedDuration
+    public var correction: TimeInterval {
+        adjustedDuration - appleDuration
     }
 
     public var pacePer100: TimeInterval? {
@@ -279,35 +249,26 @@ public struct HeartRateZoneSummary: Codable, Equatable, Sendable, Identifiable {
 
 public struct SwimSettings: Codable, Equatable, Sendable {
     public var pool: PoolConfiguration
-    public var isDebugModeEnabled: Bool
     public var tapAccelerationThreshold: Double
-    public var pushOffAccelerationThreshold: Double
     public var tapCooldownSeconds: TimeInterval
     public var tapMatchWindowBeforeAppleEnd: TimeInterval
-    public var tapMatchWindowAfterAppleEnd: TimeInterval
     public var sideButtonTapMatchRadius: TimeInterval
     public var maxHeartRateOverride: Int?
     public var restingHeartRateOverride: Int?
 
     public init(
         pool: PoolConfiguration = .defaultPool,
-        isDebugModeEnabled: Bool = false,
         tapAccelerationThreshold: Double = 3.2,
-        pushOffAccelerationThreshold: Double = 2.0,
         tapCooldownSeconds: TimeInterval = 1.5,
         tapMatchWindowBeforeAppleEnd: TimeInterval = 20.0,
-        tapMatchWindowAfterAppleEnd: TimeInterval = 2.0,
         sideButtonTapMatchRadius: TimeInterval = 8.0,
         maxHeartRateOverride: Int? = nil,
         restingHeartRateOverride: Int? = nil
     ) {
         self.pool = pool
-        self.isDebugModeEnabled = isDebugModeEnabled
         self.tapAccelerationThreshold = tapAccelerationThreshold
-        self.pushOffAccelerationThreshold = pushOffAccelerationThreshold
         self.tapCooldownSeconds = tapCooldownSeconds
         self.tapMatchWindowBeforeAppleEnd = tapMatchWindowBeforeAppleEnd
-        self.tapMatchWindowAfterAppleEnd = tapMatchWindowAfterAppleEnd
         self.sideButtonTapMatchRadius = sideButtonTapMatchRadius
         self.maxHeartRateOverride = maxHeartRateOverride
         self.restingHeartRateOverride = restingHeartRateOverride
@@ -319,12 +280,9 @@ public struct SwimSettings: Codable, Equatable, Sendable {
         let container = try decoder.container(keyedBy: CodingKeys.self)
         let defaults = SwimSettings.default
         pool = try container.decodeIfPresent(PoolConfiguration.self, forKey: .pool) ?? defaults.pool
-        isDebugModeEnabled = try container.decodeIfPresent(Bool.self, forKey: .isDebugModeEnabled) ?? defaults.isDebugModeEnabled
         tapAccelerationThreshold = try container.decodeIfPresent(Double.self, forKey: .tapAccelerationThreshold) ?? defaults.tapAccelerationThreshold
-        pushOffAccelerationThreshold = try container.decodeIfPresent(Double.self, forKey: .pushOffAccelerationThreshold) ?? defaults.pushOffAccelerationThreshold
         tapCooldownSeconds = try container.decodeIfPresent(TimeInterval.self, forKey: .tapCooldownSeconds) ?? defaults.tapCooldownSeconds
         tapMatchWindowBeforeAppleEnd = try container.decodeIfPresent(TimeInterval.self, forKey: .tapMatchWindowBeforeAppleEnd) ?? defaults.tapMatchWindowBeforeAppleEnd
-        tapMatchWindowAfterAppleEnd = try container.decodeIfPresent(TimeInterval.self, forKey: .tapMatchWindowAfterAppleEnd) ?? defaults.tapMatchWindowAfterAppleEnd
         sideButtonTapMatchRadius = try container.decodeIfPresent(TimeInterval.self, forKey: .sideButtonTapMatchRadius) ?? defaults.sideButtonTapMatchRadius
         maxHeartRateOverride = try container.decodeIfPresent(Int.self, forKey: .maxHeartRateOverride)
         restingHeartRateOverride = try container.decodeIfPresent(Int.self, forKey: .restingHeartRateOverride)
@@ -337,10 +295,8 @@ public struct WorkoutDebugRecord: Codable, Equatable, Sendable, Identifiable {
     public let endedAt: Date
     public let totalElapsed: TimeInterval
     public let pool: PoolConfiguration
-    public let isSimulated: Bool
     public let sets: [CompletedSwimSet]
     public let rawEvents: [RawSwimEvent]
-    public let pushOffCandidates: [PushOffCandidate]
     public let wallTapCandidates: [WallTapCandidate]
     public let accelerometerSamples: [AccelerometerSample]
     public let recordedSampleCount: Int
@@ -355,10 +311,8 @@ public struct WorkoutDebugRecord: Codable, Equatable, Sendable, Identifiable {
         endedAt: Date,
         totalElapsed: TimeInterval,
         pool: PoolConfiguration,
-        isSimulated: Bool,
         sets: [CompletedSwimSet],
         rawEvents: [RawSwimEvent],
-        pushOffCandidates: [PushOffCandidate] = [],
         wallTapCandidates: [WallTapCandidate],
         accelerometerSamples: [AccelerometerSample],
         recordedSampleCount: Int? = nil,
@@ -372,10 +326,8 @@ public struct WorkoutDebugRecord: Codable, Equatable, Sendable, Identifiable {
         self.endedAt = endedAt
         self.totalElapsed = totalElapsed
         self.pool = pool
-        self.isSimulated = isSimulated
         self.sets = sets
         self.rawEvents = rawEvents
-        self.pushOffCandidates = pushOffCandidates
         self.wallTapCandidates = wallTapCandidates
         self.accelerometerSamples = accelerometerSamples
         self.recordedSampleCount = recordedSampleCount ?? accelerometerSamples.count

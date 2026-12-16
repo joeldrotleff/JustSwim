@@ -1,7 +1,7 @@
 import Foundation
 import SwimCore
 
-struct WatchSettingsStorage {
+struct SettingsStorage {
     private let defaults: UserDefaults
     private let key = "com.joeldrotleff.JustSwim.watchSettings"
 

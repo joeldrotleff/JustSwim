@@ -59,5 +59,7 @@ struct WallTapAndHeartRateTests {
         #expect(SwimFormatting.formatElapsedTime(0) == "00:00")
         #expect(SwimFormatting.formatElapsedTime(1402) == "23:22")
         #expect(SwimFormatting.formatElapsedTime(3665) == "1:01:05")
+        #expect(SwimFormatting.formatElapsedTime(83.456, showsHundredths: true) == "01:23.45")
+        #expect(SwimFormatting.formatElapsedTime(83.456, showsHundredths: false) == "01:23")
     }
 }

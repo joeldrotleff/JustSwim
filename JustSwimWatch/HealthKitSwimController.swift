@@ -19,12 +19,8 @@ final class HealthKitSwimController: NSObject {
     private var activePauseStart: Date?
     private var hasRequestedAuthorization = false
 
-    var isAuthorizedOrAvailable: Bool {
-        HKHealthStore.isHealthDataAvailable()
-    }
-
-    var liveElapsedTime: TimeInterval? {
-        builder?.elapsedTime
+    func liveElapsedTime(at date: Date) -> TimeInterval? {
+        builder?.elapsedTime(at: date)
     }
 
     func requestAuthorizationIfNeeded() async throws {

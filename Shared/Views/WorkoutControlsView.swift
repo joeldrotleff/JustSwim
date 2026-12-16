@@ -1,7 +1,7 @@
 import SwiftUI
 
 struct WorkoutControlsView: View {
-    @Environment(WatchWorkoutStore.self) private var store
+    @Environment(WorkoutStore.self) private var store
 
     var body: some View {
         VStack(spacing: 10) {
