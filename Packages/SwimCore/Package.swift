@@ -32,7 +32,8 @@ let package = Package(
         ),
         .testTarget(
             name: "SwimCoreTests",
-            dependencies: ["SwimCore"]
+            dependencies: ["SwimCore"],
+            resources: [.copy("Recordings")]
         ),
         .testTarget(
             name: "SwimHealthKitTests",

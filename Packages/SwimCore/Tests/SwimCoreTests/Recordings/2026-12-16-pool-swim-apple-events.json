@@ -1,0 +1,371 @@
+[
+ {
+  "startElapsed": 38.538042068481445,
+  "endElapsed": 38.538042068481445,
+  "recordedAtElapsed": 38.538042068481445,
+  "metadataSummary": {
+   "intent": "actionButtonCountdownGo"
+  },
+  "id": "97146592-3820-48AC-9AE4-752926D73757",
+  "kind": "marker"
+ },
+ {
+  "id": "ADCA740E-042F-4B2E-9617-D26DA2F2CEA5",
+  "recordedAtElapsed": 67.26907908916473,
+  "endElapsed": 62.24268817901611,
+  "startElapsed": 41.93154692649841,
+  "kind": "lap",
+  "metadataSummary": {
+   "HKSWOLFScore": "29.3111412525177",
+   "HKSwimmingStrokeStyle": "2"
+  },
+  "strokeStyle": "freestyle"
+ },
+ {
+  "id": "4BE6CF08-2913-412C-9334-A251037FBB34",
+  "recordedAtElapsed": 96.93852508068085,
+  "endElapsed": 90.744598031044,
+  "startElapsed": 67.63636231422424,
+  "kind": "lap",
+  "metadataSummary": {
+   "HKSWOLFScore": "33.10823571681976",
+   "HKSwimmingStrokeStyle": "2"
+  },
+  "strokeStyle": "freestyle"
+ },
+ {
+  "startElapsed": 121.20441806316376,
+  "endElapsed": 121.20441806316376,
+  "recordedAtElapsed": 121.20441806316376,
+  "metadataSummary": {
+   "intent": "actionButtonCountdownGo"
+  },
+  "id": "05A7A8DD-EC6B-4D5B-9856-754F6540A1F9",
+  "kind": "marker"
+ },
+ {
+  "startElapsed": 1.0568660497665405,
+  "endElapsed": 90.744598031044,
+  "recordedAtElapsed": 151.07861399650574,
+  "metadataSummary": {
+   "HKSWOLFScore": "31.20968848466873"
+  },
+  "id": "5AC75273-FA65-4DCC-9556-ABFB3CDD00B7",
+  "kind": "segment"
+ },
+ {
+  "id": "12B88122-8C3D-4C88-8EFB-0CB5A3135EE7",
+  "recordedAtElapsed": 151.0794620513916,
+  "endElapsed": 146.05405342578888,
+  "startElapsed": 125.70274472236633,
+  "kind": "lap",
+  "metadataSummary": {
+   "HKSWOLFScore": "29.35130870342255",
+   "HKSwimmingStrokeStyle": "2"
+  },
+  "strokeStyle": "freestyle"
+ },
+ {
+  "id": "CBFECACA-94B3-4F7E-87DC-D9D47BE1FEBA",
+  "recordedAtElapsed": 178.7596870660782,
+  "endElapsed": 173.72379577159882,
+  "startElapsed": 148.26959586143494,
+  "kind": "lap",
+  "metadataSummary": {
+   "HKSWOLFScore": "36.45419991016388",
+   "HKSwimmingStrokeStyle": "2"
+  },
+  "strokeStyle": "freestyle"
+ },
+ {
+  "id": "AAF7220C-6E35-4234-B28B-5F07CCE96487",
+  "recordedAtElapsed": 204.71049201488495,
+  "endElapsed": 199.6892787218094,
+  "startElapsed": 175.56845724582672,
+  "kind": "lap",
+  "metadataSummary": {
+   "HKSWOLFScore": "35.12082147598267",
+   "HKSwimmingStrokeStyle": "2"
+  },
+  "strokeStyle": "freestyle"
+ },
+ {
+  "id": "54EEEF0B-CBD8-4A45-A7B4-1D428216265F",
+  "recordedAtElapsed": 233.68427002429962,
+  "endElapsed": 226.3866366147995,
+  "startElapsed": 202.0352201461792,
+  "kind": "lap",
+  "metadataSummary": {
+   "HKSWOLFScore": "34.3514164686203",
+   "HKSwimmingStrokeStyle": "2"
+  },
+  "strokeStyle": "freestyle"
+ },
+ {
+  "startElapsed": 289.7970460653305,
+  "endElapsed": 289.7970460653305,
+  "recordedAtElapsed": 289.7970460653305,
+  "metadataSummary": {
+   "intent": "actionButtonCountdownGo"
+  },
+  "id": "47F55D78-4193-43F4-B3C4-8E90047C8DED",
+  "kind": "marker"
+ },
+ {
+  "startElapsed": 125.70274472236633,
+  "endElapsed": 226.3866366147995,
+  "recordedAtElapsed": 319.50109601020813,
+  "metadataSummary": {
+   "HKSWOLFScore": "33.81943663954735"
+  },
+  "id": "B4FCDAF2-458F-4DFE-9E04-47D93043E05A",
+  "kind": "segment"
+ },
+ {
+  "id": "E14EE3A6-A355-4271-ADDA-556D98599386",
+  "recordedAtElapsed": 319.505313038826,
+  "endElapsed": 314.47886860370636,
+  "startElapsed": 294.859388589859,
+  "kind": "lap",
+  "metadataSummary": {
+   "HKSWOLFScore": "28.61948001384735",
+   "HKSwimmingStrokeStyle": "2"
+  },
+  "strokeStyle": "freestyle"
+ },
+ {
+  "metadataSummary": {
+   "HKSWOLFScore": "35.63215005397797",
+   "HKSwimmingStrokeStyle": "2"
+  },
+  "startElapsed": 316.8146059513092,
+  "strokeStyle": "freestyle",
+  "id": "89FED20D-E33A-4311-9015-52353C204B6B",
+  "kind": "lap",
+  "recordedAtElapsed": 346.4672930240631,
+  "endElapsed": 341.44675600528717
+ },
+ {
+  "metadataSummary": {
+   "HKSWOLFScore": "37.47678220272064",
+   "HKSwimmingStrokeStyle": "2"
+  },
+  "startElapsed": 342.84041357040405,
+  "strokeStyle": "freestyle",
+  "id": "BB67B024-1DE6-4428-A88F-939FB8C2EAE6",
+  "kind": "lap",
+  "recordedAtElapsed": 374.33926498889923,
+  "endElapsed": 369.3171957731247
+ },
+ {
+  "metadataSummary": {
+   "HKSWOLFScore": "34.69229650497437",
+   "HKSwimmingStrokeStyle": "2"
+  },
+  "startElapsed": 373.5179377794266,
+  "strokeStyle": "freestyle",
+  "id": "B271931F-F856-497F-8F61-70ADA58FB00C",
+  "kind": "lap",
+  "recordedAtElapsed": 404.22125804424286,
+  "endElapsed": 398.21023428440094
+ },
+ {
+  "startElapsed": 456.74523198604584,
+  "endElapsed": 456.74523198604584,
+  "recordedAtElapsed": 456.74523198604584,
+  "metadataSummary": {
+   "intent": "actionButtonCountdownGo"
+  },
+  "id": "F71E1B34-C0E6-45AA-969D-981CBD78CE95",
+  "kind": "marker"
+ },
+ {
+  "startElapsed": 294.859388589859,
+  "endElapsed": 398.21023428440094,
+  "recordedAtElapsed": 487.02397406101227,
+  "metadataSummary": {
+   "HKSWOLFScore": "34.10517719388008"
+  },
+  "id": "94A3A002-A2EA-477C-BCCE-F4BCC33F22B4",
+  "kind": "segment"
+ },
+ {
+  "metadataSummary": {
+   "HKSWOLFScore": "30.00300073623657",
+   "HKSwimmingStrokeStyle": "2"
+  },
+  "startElapsed": 460.9986525774002,
+  "id": "5961F444-1B3A-42A1-BC6D-1C15D9CD3D5C",
+  "kind": "lap",
+  "strokeStyle": "freestyle",
+  "recordedAtElapsed": 487.0356230735779,
+  "endElapsed": 482.0016533136368
+ },
+ {
+  "kind": "lap",
+  "startElapsed": 486.85389709472656,
+  "id": "AD8ED99C-C1AB-4C19-AC81-B3891C1FCB43",
+  "metadataSummary": {
+   "HKSWOLFScore": "30.73482382297516",
+   "HKSwimmingStrokeStyle": "2"
+  },
+  "strokeStyle": "freestyle",
+  "recordedAtElapsed": 513.7906759977341,
+  "endElapsed": 508.5887209177017
+ },
+ {
+  "kind": "lap",
+  "startElapsed": 511.3055807352066,
+  "id": "ED0E5C56-9B5D-472C-BC93-6FB779409D2C",
+  "metadataSummary": {
+   "HKSWOLFScore": "34.63213348388672",
+   "HKSwimmingStrokeStyle": "2"
+  },
+  "strokeStyle": "freestyle",
+  "recordedAtElapsed": 540.9594659805298,
+  "endElapsed": 535.9377142190933
+ },
+ {
+  "kind": "lap",
+  "startElapsed": 538.3847336769104,
+  "id": "2AD4F466-9237-4F17-8B61-39528898C937",
+  "metadataSummary": {
+   "HKSWOLFScore": "34.70231151580811",
+   "HKSwimmingStrokeStyle": "2"
+  },
+  "strokeStyle": "freestyle",
+  "recordedAtElapsed": 572.4505450725555,
+  "endElapsed": 563.0870451927185
+ },
+ {
+  "id": "8AB6A4D6-9B6F-48F1-9BDF-3339267C35AB",
+  "startElapsed": 646.133768081665,
+  "kind": "marker",
+  "endElapsed": 646.133768081665,
+  "recordedAtElapsed": 646.133768081665,
+  "metadataSummary": {
+   "intent": "actionButtonCountdownGo"
+  }
+ },
+ {
+  "id": "C271C1A0-B27F-41D1-80C0-1EB350208EE1",
+  "startElapsed": 460.9986525774002,
+  "kind": "segment",
+  "endElapsed": 563.0870451927185,
+  "recordedAtElapsed": 656.6521400213242,
+  "metadataSummary": {
+   "HKSWOLFScore": "32.51806738972664"
+  }
+ },
+ {
+  "kind": "lap",
+  "startElapsed": 572.4297473430634,
+  "id": "8AEBFD7D-DB71-49CF-8A71-B7805B24539E",
+  "metadataSummary": {
+   "HKSwimmingStrokeStyle": "6"
+  },
+  "strokeStyle": "kickboard",
+  "recordedAtElapsed": 656.6568560600281,
+  "endElapsed": 651.6298468112946
+ },
+ {
+  "recordedAtElapsed": 676.5015209913254,
+  "startElapsed": 572.4297473430634,
+  "id": "97D12E95-BA50-4E62-B5B6-69703C47C6C4",
+  "endElapsed": 651.6298468112946,
+  "metadataSummary": {},
+  "kind": "segment"
+ },
+ {
+  "kind": "lap",
+  "startElapsed": 652.4418416023254,
+  "id": "1F57AD35-B097-4BC3-8903-41423F183074",
+  "metadataSummary": {
+   "HKSWOLFScore": "27.03804099559784",
+   "HKSwimmingStrokeStyle": "2"
+  },
+  "strokeStyle": "freestyle",
+  "recordedAtElapsed": 676.5028930902481,
+  "endElapsed": 671.4798825979233
+ },
+ {
+  "kind": "lap",
+  "startElapsed": 673.9963312149048,
+  "id": "F66072B4-551E-40AF-9F14-D71BD6216D0A",
+  "metadataSummary": {
+   "HKSWOLFScore": "35.45169484615326",
+   "HKSwimmingStrokeStyle": "2"
+  },
+  "strokeStyle": "freestyle",
+  "recordedAtElapsed": 703.4699649810791,
+  "endElapsed": 698.448026061058
+ },
+ {
+  "recordedAtElapsed": 730.2376240491867,
+  "strokeStyle": "freestyle",
+  "endElapsed": 725.2155776023865,
+  "id": "46DD8685-CFD8-40B1-861E-58ACE02F76D0",
+  "metadataSummary": {
+   "HKSWOLFScore": "36.24368095397949",
+   "HKSwimmingStrokeStyle": "2"
+  },
+  "startElapsed": 699.971896648407,
+  "kind": "lap"
+ },
+ {
+  "recordedAtElapsed": 760.9256060123444,
+  "strokeStyle": "freestyle",
+  "endElapsed": 753.5479134321213,
+  "id": "C69C53F4-2660-4683-BC0F-B69AEDBE464C",
+  "metadataSummary": {
+   "HKSWOLFScore": "37.63719320297241",
+   "HKSwimmingStrokeStyle": "2"
+  },
+  "startElapsed": 726.9107202291489,
+  "kind": "lap"
+ },
+ {
+  "recordedAtElapsed": 802.1161670684814,
+  "startElapsed": 802.1161670684814,
+  "id": "48D5E9EF-9FC2-4203-8A41-DF24D79F2C3A",
+  "endElapsed": 802.1161670684814,
+  "metadataSummary": {
+   "intent": "actionButtonCountdownGo"
+  },
+  "kind": "marker"
+ },
+ {
+  "recordedAtElapsed": 832.8968840837479,
+  "startElapsed": 652.4418416023254,
+  "id": "47AA345C-3027-477F-9D79-19300DBE9B1A",
+  "endElapsed": 753.5479134321213,
+  "metadataSummary": {
+   "HKSWOLFScore": "34.09265249967575"
+  },
+  "kind": "segment"
+ },
+ {
+  "recordedAtElapsed": 832.8975020647049,
+  "strokeStyle": "freestyle",
+  "endElapsed": 827.8747568130493,
+  "id": "224E0952-8938-4174-A927-C0E87ED55B25",
+  "metadataSummary": {
+   "HKSWOLFScore": "29.08066034317017",
+   "HKSwimmingStrokeStyle": "2"
+  },
+  "startElapsed": 807.7940964698792,
+  "kind": "lap"
+ },
+ {
+  "recordedAtElapsed": 860.5683670043945,
+  "strokeStyle": "freestyle",
+  "endElapsed": 853.8102089166641,
+  "id": "E824B8F8-536F-407D-A75E-F817B36BD8E7",
+  "metadataSummary": {
+   "HKSWOLFScore": "30.93533229827881",
+   "HKSwimmingStrokeStyle": "2"
+  },
+  "startElapsed": 831.8748766183853,
+  "kind": "lap"
+ }
+]

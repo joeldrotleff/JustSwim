@@ -19,7 +19,7 @@ final class WorkoutStore {
     private let device: WorkoutDevice
     private let settingsStorage = SettingsStorage()
     private let clock = WorkoutClock()
-    private var tapDetector: WallTapDetector
+    private var finishDetector = SetFinishDetector()
     private var activeWorkoutID = UUID()
     private var workoutStartDate: Date?
     private var activeCalories: Double = 0
@@ -29,6 +29,7 @@ final class WorkoutStore {
     private var noticeClearTask: Task<Void, Never>?
     private var setCountdownTask: Task<Void, Never>?
     private var unsavedIntervals: [AdjustedWorkoutInterval] = []
+    private var unsavedSetID: UUID?
     private var saveIntervalsTask: Task<Void, Never>?
 
     init(device: WorkoutDevice) {
@@ -36,10 +37,6 @@ final class WorkoutStore {
         let loaded = settingsStorage.load()
         settings = loaded
         engine = SetTimingEngine(settings: loaded)
-        tapDetector = WallTapDetector(
-            accelerationThreshold: loaded.tapAccelerationThreshold,
-            cooldownSeconds: loaded.tapCooldownSeconds
-        )
         heartRateTracker = Self.defaultHeartRateTracker(settings: loaded)
 
         device.handlers = WorkoutDeviceHandlers(
@@ -62,9 +59,9 @@ final class WorkoutStore {
     var intervalCountdown: IntervalCountdownState {
         guard isWorkoutActive, !isPaused else { return .hidden }
         switch engine.phase {
-        case .ready, .resting:
+        case .ready, .waitingForLastLap, .resting:
             return IntervalCountdownState.evaluate(elapsed: elapsed)
-        case .swimming, .calculating:
+        case .swimming:
             return .hidden
         }
     }
@@ -116,10 +113,7 @@ final class WorkoutStore {
         lastEndedWorkout = nil
         activeWorkoutID = workoutID
         engine = SetTimingEngine(settings: settings)
-        tapDetector = WallTapDetector(
-            accelerationThreshold: settings.tapAccelerationThreshold,
-            cooldownSeconds: settings.tapCooldownSeconds
-        )
+        finishDetector = SetFinishDetector()
         heartRateTracker = Self.defaultHeartRateTracker(settings: settings)
         recentSamplesPreview = []
         recordedSampleCount = 0
@@ -192,6 +186,7 @@ final class WorkoutStore {
             sets: engine.completedSets,
             rawEvents: engine.rawEvents,
             wallTapCandidates: engine.wallTapCandidates,
+            setFinishDetections: engine.setFinishDetections,
             accelerometerSamples: recentSamplesPreview,
             recordedSampleCount: recordedSampleCount,
             heartRateZones: heartRateTracker.zones,
@@ -249,24 +244,26 @@ final class WorkoutStore {
         }
 
         if let result = engine.handleRawEvent(event) {
-            saveUnsavedIntervals()
-            holdForLateCorrection(result)
-            device.play(result.completedSet.usedFallbackEndTime ? .notification : .success)
+            handleFinishedSet(result)
         }
     }
 
     private func handleSideButtonsSetEnd() {
         guard !isPaused else { return }
-        if let correction = engine.recordExplicitSetEnd(at: currentElapsed) {
-            holdForLateCorrection(correction)
-            device.play(.success)
+        if let result = engine.recordExplicitSetEnd(at: currentElapsed) {
+            handleFinishedSet(result)
         } else {
             device.play(.click)
         }
     }
 
-    private func holdForLateCorrection(_ result: SetFinalizationResult) {
+    private func handleFinishedSet(_ result: SetFinalizationResult) {
+        if unsavedSetID != result.completedSet.id {
+            saveUnsavedIntervals()
+        }
+        unsavedSetID = result.completedSet.id
         unsavedIntervals = result.adjustedIntervals
+        device.play(result.completedSet.usedFallbackEndTime ? .notification : .success)
         saveIntervalsTask?.cancel()
         let window = engine.lateSetEndWindow
         saveIntervalsTask = Task {
@@ -292,22 +289,17 @@ final class WorkoutStore {
             recentSamplesPreview.removeFirst(recentSamplesPreview.count - 250)
         }
 
-        switch engine.phase {
-        case .ready, .resting:
-            if engine.isWaitingForLateWallTap(at: sample.elapsed) {
-                detectWallTap(in: sample)
-            }
-        case .swimming, .calculating:
-            detectWallTap(in: sample)
-        }
-    }
+        guard !isPaused else { return }
 
-    private func detectWallTap(in sample: AccelerometerSample) {
-        guard let tap = tapDetector.process(sample) else { return }
-        if let lateCorrection = engine.recordWallTapCandidate(tap) {
-            holdForLateCorrection(lateCorrection)
-            device.play(.success)
-        } else if tap.accepted {
+        let detected = finishDetector.process(sample)
+        if let spike = detected.spike {
+            engine.recordSpike(spike)
+        }
+        guard let finish = detected.finish else { return }
+        let phaseBeforeFinish = engine.phase
+        if let result = engine.recordSetFinish(finish) {
+            handleFinishedSet(result)
+        } else if engine.phase != phaseBeforeFinish {
             device.play(.click)
         }
     }
@@ -332,7 +324,9 @@ final class WorkoutStore {
                 if let heartRate = self.heartRateTracker.currentHeartRate {
                     self.heartRateTracker.recordHeartRate(heartRate, duration: elapsedDelta)
                 }
-                self.engine.advanceClock(to: newElapsed)
+                if let result = self.engine.advanceClock(to: newElapsed) {
+                    self.handleFinishedSet(result)
+                }
             }
         }
     }

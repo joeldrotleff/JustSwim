@@ -101,7 +101,7 @@ final class SwimSimulator {
     }
 
     private func tapWall() {
-        watch.sendAccelerometerSamples(WallTapDetector.syntheticTapSamples(at: now, peakAcceleration: 4.6))
+        watch.sendAccelerometerSamples(SetFinishDetector.syntheticWallFinishSamples(at: now, peakAcceleration: 4.6))
     }
 
     private func pressSideButtons() {

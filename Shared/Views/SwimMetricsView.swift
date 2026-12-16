@@ -15,8 +15,8 @@ struct SwimMetricsView: View {
                 elapsedRow
 
                 switch store.engine.phase {
-                case .calculating:
-                    calculatingRows
+                case .waitingForLastLap:
+                    restingRows(lastSet: nil)
                 case let .resting(lastSet):
                     restingRows(lastSet: lastSet)
                 case .ready, .swimming:
@@ -104,43 +104,26 @@ struct SwimMetricsView: View {
         }
     }
 
-    private var calculatingRows: some View {
-        VStack(alignment: .leading, spacing: 2) {
-            lapsRow
-
-            HStack(spacing: 8) {
-                if !isLuminanceReduced {
-                    ProgressView()
-                        .tint(SwimPalette.poolCyan)
-                        .frame(width: 20, height: 20)
+    private func restingRows(lastSet: CompletedSwimSet?) -> some View {
+        VStack(alignment: .leading, spacing: 0) {
+            if let lastSet {
+                HStack(alignment: .firstTextBaseline, spacing: 3) {
+                    Text(SwimFormatting.formatPace(lastSet.pacePer100))
+                        .font(.system(size: 40, weight: .semibold, design: .rounded))
+                        .monospacedDigit()
+                        .foregroundStyle(.white)
+                    Text("/\(lastSet.poolUnit.paceUnitLabel.uppercased())")
+                        .font(.system(size: 19, weight: .semibold, design: .rounded))
+                        .foregroundStyle(.white.opacity(0.85))
                 }
-                Text("Calculating...")
-                    .font(.system(size: 22, weight: .semibold, design: .rounded))
-                    .foregroundStyle(.white)
-                    .lineLimit(1)
-                    .minimumScaleFactor(0.75)
+                .lineLimit(1)
+                .minimumScaleFactor(0.7)
+            } else {
+                ProgressView()
+                    .tint(SwimPalette.poolCyan)
+                    .frame(height: 48, alignment: .leading)
+                    .accessibilityLabel("Waiting for the set's last lap")
             }
-            .padding(.vertical, 4)
-
-            heartRateRow
-        }
-    }
-
-    private func restingRows(lastSet: CompletedSwimSet) -> some View {
-        let deltaText = SwimFormatting.formatSignedDelta(lastSet.correction)
-
-        return VStack(alignment: .leading, spacing: 0) {
-            HStack(alignment: .firstTextBaseline, spacing: 3) {
-                Text(SwimFormatting.formatPace(lastSet.pacePer100))
-                    .font(.system(size: 40, weight: .semibold, design: .rounded))
-                    .monospacedDigit()
-                    .foregroundStyle(.white)
-                Text("/\(lastSet.poolUnit.paceUnitLabel.uppercased())")
-                    .font(.system(size: 19, weight: .semibold, design: .rounded))
-                    .foregroundStyle(.white.opacity(0.85))
-            }
-            .lineLimit(1)
-            .minimumScaleFactor(0.7)
 
             HStack(alignment: .firstTextBaseline, spacing: 4) {
                 Text(SwimFormatting.formatPace(store.engine.bestPacePer100))
@@ -154,11 +137,13 @@ struct SwimMetricsView: View {
             .lineLimit(1)
             .minimumScaleFactor(0.75)
 
-            Text(deltaText)
-                .font(.system(size: 14, weight: .semibold, design: .rounded))
-                .monospacedDigit()
-                .foregroundStyle(SwimPalette.poolCyan)
-                .padding(.top, 3)
+            if let lastSet {
+                Text(SwimFormatting.formatSignedDelta(lastSet.correction))
+                    .font(.system(size: 14, weight: .semibold, design: .rounded))
+                    .monospacedDigit()
+                    .foregroundStyle(SwimPalette.poolCyan)
+                    .padding(.top, 3)
+            }
         }
         .padding(.top, 2)
     }

@@ -9,14 +9,22 @@ import Testing
 struct HealthKitWorkoutEventTests {
     private let workoutStart = Date(timeIntervalSinceReferenceDate: 0)
 
-    @Test("HealthKit accepts the events for a set ended by a wall tap")
-    func healthKitAcceptsEventsForWallTapSet() throws {
+    @Test("HealthKit accepts the events for a set ended by a wall finish")
+    func healthKitAcceptsEventsForWallFinishSet() throws {
         var engine = SetTimingEngine(pool: PoolConfiguration(length: 25, unit: .yards))
         engine.handleRawEvent(
             RawSwimEvent(kind: .lap, startElapsed: 28.0, endElapsed: 28.0, recordedAtElapsed: 28.2, strokeStyle: .freestyle)
         )
-        engine.recordWallTapCandidate(
-            WallTapCandidate(elapsed: 55.0, peakAcceleration: 4.5, thresholdUsed: 3.2, accepted: true, source: .accelerometer)
+        engine.recordSetFinish(
+            SetFinishDetection(
+                spikeElapsed: 55.0,
+                peakAcceleration: 4.5,
+                stillnessStartElapsed: 55.3,
+                detectedAtElapsed: 57.3,
+                stillnessMotion: 0.05,
+                spikeThreshold: 2.5,
+                stillnessMotionLimit: 0.15
+            )
         )
         let setResult = engine.handleRawEvent(
             RawSwimEvent(kind: .segment, startElapsed: 2.2, endElapsed: 58.0, recordedAtElapsed: 58.1, strokeStyle: .freestyle)

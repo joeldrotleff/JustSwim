@@ -4,6 +4,8 @@ import Testing
 
 @Suite("Set Timing Engine")
 struct SetTimingEngineTests {
+    private let pool = PoolConfiguration(length: 25, unit: .yards)
+
     @Test("Snaps elapsed start times to nearest 15 second mark")
     func snapsStartTimesToNearest15Seconds() {
         #expect(SetTimingEngine.snapToNearest15Seconds(0.0) == 0.0)
@@ -49,82 +51,6 @@ struct SetTimingEngineTests {
         #expect(SwimFormatting.formatSignedDelta(-0.02) == "0.0s")
     }
 
-    @Test("Snaps Apple's set start to the nearest 15 second mark")
-    func snapsAppleStartToNearest15Seconds() {
-        var engine = SetTimingEngine(pool: PoolConfiguration(length: 25, unit: .yards))
-
-        engine.handleRawEvent(
-            RawSwimEvent(kind: .lap, startElapsed: 17.4, endElapsed: 44.0, recordedAtElapsed: 44.2, strokeStyle: .freestyle)
-        )
-        engine.recordWallTapCandidate(
-            WallTapCandidate(elapsed: 70.0, peakAcceleration: 4.4, thresholdUsed: 3.2, accepted: true, source: .accelerometer)
-        )
-        let set = engine.handleRawEvent(
-            RawSwimEvent(kind: .segment, startElapsed: 17.4, endElapsed: 72.5, recordedAtElapsed: 72.9, strokeStyle: .freestyle)
-        )?.completedSet
-
-        #expect(set?.adjustedStartElapsed == 15.0)
-        #expect(set?.adjustedEndElapsed == 70.0)
-        #expect(set?.startResolution == .appleSnapped15s)
-        #expect(SwimFormatting.formatSignedDelta(set?.correction ?? 0) == "-0.1s")
-    }
-
-    @Test("Side buttons explicit set end matches nearest accelerometer wall tap")
-    func sideButtonsMatchNearestAccelerometerTap() {
-        var engine = SetTimingEngine(pool: PoolConfiguration(length: 25, unit: .yards))
-
-        engine.handleRawEvent(
-            RawSwimEvent(kind: .lap, startElapsed: 2.0, endElapsed: 27.0, recordedAtElapsed: 27.2, strokeStyle: .freestyle)
-        )
-        engine.recordWallTapCandidate(
-            WallTapCandidate(elapsed: 27.1, peakAcceleration: 3.5, thresholdUsed: 3.2, accepted: true, source: .accelerometer)
-        )
-        engine.handleRawEvent(
-            RawSwimEvent(kind: .lap, startElapsed: 27.0, endElapsed: 56.5, recordedAtElapsed: 56.6, strokeStyle: .freestyle)
-        )
-        engine.recordWallTapCandidate(
-            WallTapCandidate(elapsed: 55.0, peakAcceleration: 4.8, thresholdUsed: 3.2, accepted: true, source: .accelerometer)
-        )
-        engine.recordExplicitSetEnd(at: 56.4)
-
-        #expect(engine.phase == .calculating(cueElapsed: 56.4, lapsInCurrentSet: 2))
-
-        let result = engine.handleRawEvent(
-            RawSwimEvent(kind: .segment, startElapsed: 2.0, endElapsed: 58.3, recordedAtElapsed: 58.4, strokeStyle: .freestyle)
-        )
-
-        let set = result?.completedSet
-        #expect(set?.adjustedStartElapsed == 0.0)
-        #expect(set?.adjustedEndElapsed == 55.0)
-        #expect(set?.explicitEndSignalElapsed == 56.4)
-        #expect(set?.wallTapElapsed == 55.0)
-        #expect(set?.endResolution == .sideButtonMatchedTap)
-        #expect(set?.usedFallbackEndTime == false)
-        #expect(SwimFormatting.formatSignedDelta(set?.correction ?? 0) == "-1.3s")
-    }
-
-    @Test("Side buttons without nearby wall tap uses button time and marks tap not detected")
-    func sideButtonsWithoutNearbyTapFallsBackToButtonTime() {
-        var engine = SetTimingEngine(pool: PoolConfiguration(length: 25, unit: .yards))
-
-        engine.handleRawEvent(
-            RawSwimEvent(kind: .lap, startElapsed: 1.5, endElapsed: 28.0, recordedAtElapsed: 28.1)
-        )
-        engine.handleRawEvent(
-            RawSwimEvent(kind: .lap, startElapsed: 28.0, endElapsed: 57.0, recordedAtElapsed: 57.1)
-        )
-        engine.recordExplicitSetEnd(at: 55.4)
-
-        let result = engine.handleRawEvent(
-            RawSwimEvent(kind: .segment, startElapsed: 1.5, endElapsed: 59.0, recordedAtElapsed: 59.2)
-        )
-
-        let set = result?.completedSet
-        #expect(set?.adjustedEndElapsed == 55.4)
-        #expect(set?.endResolution == .sideButtonFallback)
-        #expect(set?.usedFallbackEndTime == true)
-    }
-
     @Test("Calculates equivalent 100 yard pace for 2 x 25y in 55s")
     func calculatesEquivalent100YardPace() {
         let pace = SwimFormatting.equivalentPacePer100(distance: 50, duration: 55.0)
@@ -133,130 +59,215 @@ struct SetTimingEngineTests {
         #expect(SwimFormatting.formatPaceWithUnit(pace, unit: .meters) == "1:50/100m")
     }
 
-    @Test("Falls back to Apple end time when neither tap nor side buttons occur")
-    func fallsBackToAppleEndTimeWhenNoTapDetected() {
-        var engine = SetTimingEngine(pool: PoolConfiguration(length: 25, unit: .yards))
+    @Test("A wall finish waits for Apple's last lap, then shows the finished set")
+    func wallFinishWaitsForLastLapThenRests() throws {
+        var engine = SetTimingEngine(pool: pool)
+        engine.recordCountdownGo(at: 0.0)
+        engine.handleRawEvent(lap(start: 2.0, end: 27.0))
 
-        engine.handleRawEvent(
-            RawSwimEvent(kind: .lap, startElapsed: 62.0, endElapsed: 89.0, recordedAtElapsed: 89.5, strokeStyle: .freestyle)
-        )
-        engine.handleRawEvent(
-            RawSwimEvent(kind: .lap, startElapsed: 89.0, endElapsed: 118.0, recordedAtElapsed: 118.5, strokeStyle: .freestyle)
-        )
+        engine.recordSetFinish(finish(at: 55.0))
+        #expect(engine.phase == .waitingForLastLap(setEndElapsed: 55.0, lapsInCurrentSet: 1))
 
-        let result = engine.handleRawEvent(
-            RawSwimEvent(kind: .segment, startElapsed: 62.0, endElapsed: 118.0, recordedAtElapsed: 118.6, strokeStyle: .freestyle)
-        )
+        let set = engine.handleRawEvent(lap(start: 27.0, end: 56.0))?.completedSet
 
-        let set = result?.completedSet
+        #expect(set?.lapCount == 2)
+        #expect(set?.adjustedStartElapsed == 0.0)
+        #expect(set?.adjustedEndElapsed == 55.0)
+        #expect(set?.startResolution == .actionButtonCountdown)
+        #expect(set?.endResolution == .wallTap)
+        #expect(set?.correction == 1.0)
+        #expect(try engine.phase == .resting(lastSet: #require(set)))
+    }
+
+    @Test("Stops waiting for Apple's last lap after 20 seconds")
+    func stopsWaitingForLastLapAfter20Seconds() {
+        var engine = SetTimingEngine(pool: pool)
+        engine.recordCountdownGo(at: 0.0)
+        engine.handleRawEvent(lap(start: 2.0, end: 27.0))
+        engine.recordSetFinish(finish(at: 55.0))
+
+        #expect(engine.advanceClock(to: 74.9) == nil)
+        let set = engine.advanceClock(to: 75.0)?.completedSet
+
+        #expect(set?.lapCount == 1)
+        #expect(set?.adjustedEndElapsed == 55.0)
+    }
+
+    @Test("A lap that ends long after the wall finish starts the next set")
+    func lapLongAfterWallFinishStartsNextSet() {
+        var engine = SetTimingEngine(pool: pool)
+        engine.recordCountdownGo(at: 0.0)
+        engine.handleRawEvent(lap(start: 2.0, end: 27.0))
+        engine.recordSetFinish(finish(at: 55.0))
+
+        let set = engine.handleRawEvent(lap(start: 70.0, end: 95.0))?.completedSet
+
+        #expect(set?.lapCount == 1)
+        #expect(engine.phase == .swimming(lapsInCurrentSet: 1, setStartElapsed: 70.0))
+    }
+
+    @Test("A wall finish soon after the countdown start is ignored")
+    func wallFinishRightAfterCountdownIsIgnored() {
+        var engine = SetTimingEngine(pool: pool)
+        engine.recordCountdownGo(at: 40.0)
+
+        engine.recordSetFinish(finish(at: 45.0))
+
+        #expect(engine.phase == .swimming(lapsInCurrentSet: 0, setStartElapsed: 40.0))
+    }
+
+    @Test("Apple's late set end for a set already ended at the wall is ignored")
+    func lateAppleSetEndForFinishedSetIsIgnored() {
+        var engine = SetTimingEngine(pool: pool)
+        engine.recordCountdownGo(at: 0.0)
+        engine.handleRawEvent(lap(start: 2.0, end: 27.0))
+        engine.recordSetFinish(finish(at: 55.0))
+        engine.handleRawEvent(lap(start: 27.0, end: 56.0))
+
+        let lateAppleSetEnd = engine.handleRawEvent(segment(start: 2.0, end: 56.0, reportedAt: 140.0))
+
+        #expect(lateAppleSetEnd == nil)
+        #expect(engine.completedSets.count == 1)
+    }
+
+    @Test("Without a wall finish, Apple's set end closes the set and the next set's lap is kept")
+    func appleSetEndClosesSetAndKeepsNextSetsLap() {
+        var engine = SetTimingEngine(pool: pool)
+        engine.handleRawEvent(lap(start: 62.0, end: 89.0))
+        engine.handleRawEvent(lap(start: 89.0, end: 118.0))
+        engine.handleRawEvent(lap(start: 190.0, end: 215.0))
+
+        let set = engine.handleRawEvent(segment(start: 62.0, end: 118.0, reportedAt: 220.0))?.completedSet
+
+        #expect(set?.lapCount == 2)
         #expect(set?.adjustedStartElapsed == 60.0)
         #expect(set?.adjustedEndElapsed == 118.0)
         #expect(set?.endResolution == .appleFallback)
         #expect(set?.usedFallbackEndTime == true)
-        #expect(set?.wallTapElapsed == nil)
+        #expect(engine.phase == .swimming(lapsInCurrentSet: 1, setStartElapsed: 190.0))
     }
 
-    @Test("Wall tap after Apple has closed the set moves the set end to the tap")
-    func wallTapAfterAppleClosesSetCorrectsEnd() {
-        var engine = SetTimingEngine(pool: PoolConfiguration(length: 25, unit: .yards))
-        engine.handleRawEvent(
-            RawSwimEvent(kind: .lap, startElapsed: 60.0, endElapsed: 88.0, recordedAtElapsed: 88.0, strokeStyle: .freestyle)
-        )
-        let closed = engine.handleRawEvent(
-            RawSwimEvent(kind: .segment, startElapsed: 60.0, endElapsed: 88.0, recordedAtElapsed: 88.0, strokeStyle: .freestyle)
-        )
+    @Test("Side buttons with no wall finish end the set at the button press")
+    func sideButtonsWithoutWallFinishUseButtonTime() {
+        var engine = SetTimingEngine(pool: pool)
+        engine.handleRawEvent(lap(start: 1.5, end: 28.0))
+
+        engine.recordExplicitSetEnd(at: 55.4)
+        let set = engine.handleRawEvent(lap(start: 28.0, end: 57.0))?.completedSet
+
+        #expect(set?.adjustedEndElapsed == 55.4)
+        #expect(set?.explicitEndSignalElapsed == 55.4)
+        #expect(set?.endResolution == .sideButtonFallback)
+        #expect(set?.usedFallbackEndTime == true)
+    }
+
+    @Test("Side buttons pressed after a wall finish keep the wall touch time")
+    func sideButtonsAfterWallFinishKeepWallTime() {
+        var engine = SetTimingEngine(pool: pool)
+        engine.handleRawEvent(lap(start: 2.0, end: 27.0))
+        engine.recordSetFinish(finish(at: 55.0))
+
+        engine.recordExplicitSetEnd(at: 56.4)
+        let set = engine.handleRawEvent(lap(start: 27.0, end: 56.0))?.completedSet
+
+        #expect(set?.adjustedEndElapsed == 55.0)
+        #expect(set?.explicitEndSignalElapsed == 56.4)
+        #expect(set?.endResolution == .sideButtonMatchedTap)
+    }
+
+    @Test("A wall finish found after the side buttons moves the set end to the wall touch")
+    func wallFinishAfterSideButtonsMovesEndToWallTouch() {
+        var engine = SetTimingEngine(pool: pool)
+        engine.handleRawEvent(lap(start: 2.0, end: 27.0))
+        engine.recordExplicitSetEnd(at: 56.4)
+
+        engine.recordSetFinish(finish(at: 55.0))
+        let set = engine.handleRawEvent(lap(start: 27.0, end: 56.0))?.completedSet
+
+        #expect(set?.adjustedEndElapsed == 55.0)
+        #expect(set?.wallTapElapsed == 55.0)
+        #expect(set?.endResolution == .sideButtonMatchedTap)
+    }
+
+    @Test("A wall finish just after Apple ended the set moves the set end to the wall touch")
+    func wallFinishJustAfterAppleSetEndCorrectsEnd() {
+        var engine = SetTimingEngine(pool: pool)
+        engine.handleRawEvent(lap(start: 60.0, end: 88.0))
+        let closed = engine.handleRawEvent(segment(start: 60.0, end: 88.0, reportedAt: 88.0))
         #expect(closed?.completedSet.endResolution == .appleFallback)
 
-        let corrected = engine.recordWallTapCandidate(
-            WallTapCandidate(elapsed: 91.0, peakAcceleration: 4.5, thresholdUsed: 3.2, accepted: true, source: .accelerometer)
-        )
+        let corrected = engine.recordSetFinish(finish(at: 91.0))
 
         #expect(corrected?.completedSet.adjustedEndElapsed == 91.0)
         #expect(corrected?.completedSet.endResolution == .wallTap)
-        #expect(corrected?.completedSet.usedFallbackEndTime == false)
         #expect(corrected?.adjustedIntervals.last?.endElapsed == 91.0)
         #expect(engine.lastCompletedSet?.adjustedEndElapsed == 91.0)
     }
 
-    @Test("Wall tap more than 6 seconds after Apple's set end is ignored")
-    func wallTapLongAfterAppleClosesSetIsIgnored() {
-        var engine = SetTimingEngine(pool: PoolConfiguration(length: 25, unit: .yards))
-        engine.handleRawEvent(
-            RawSwimEvent(kind: .segment, startElapsed: 60.0, endElapsed: 88.0, recordedAtElapsed: 88.0, strokeStyle: .freestyle)
-        )
+    @Test("A wall finish more than 6 seconds after Apple's set end is ignored")
+    func wallFinishLongAfterAppleSetEndIsIgnored() {
+        var engine = SetTimingEngine(pool: pool)
+        engine.handleRawEvent(segment(start: 60.0, end: 88.0, reportedAt: 88.0))
 
-        let corrected = engine.recordWallTapCandidate(
-            WallTapCandidate(elapsed: 94.5, peakAcceleration: 4.5, thresholdUsed: 3.2, accepted: true, source: .accelerometer)
-        )
+        let corrected = engine.recordSetFinish(finish(at: 94.5))
 
         #expect(corrected == nil)
         #expect(engine.lastCompletedSet?.adjustedEndElapsed == 88.0)
     }
 
-    @Test("Wall tap seen before Apple's set event but after Apple's end time is used")
-    func wallTapAfterAppleEndTimeButBeforeAppleEventIsUsed() {
-        var engine = SetTimingEngine(pool: PoolConfiguration(length: 25, unit: .yards))
-        engine.recordWallTapCandidate(
-            WallTapCandidate(elapsed: 92.0, peakAcceleration: 4.5, thresholdUsed: 3.2, accepted: true, source: .accelerometer)
-        )
+    @Test("Handles zero-duration HealthKit lap markers")
+    func handlesZeroDurationHealthKitLaps() {
+        var engine = SetTimingEngine(pool: pool)
+        engine.handleRawEvent(lap(start: 28.0, end: 28.0))
+        engine.recordSetFinish(finish(at: 55.0))
 
-        let result = engine.handleRawEvent(
-            RawSwimEvent(kind: .segment, startElapsed: 60.0, endElapsed: 88.0, recordedAtElapsed: 93.0, strokeStyle: .freestyle)
-        )
-
-        #expect(result?.completedSet.adjustedEndElapsed == 92.0)
-        #expect(result?.completedSet.endResolution == .wallTap)
-    }
-
-    @Test("Handles zero-duration HealthKit lap markers paired with full segment interval")
-    func handlesZeroDurationHealthKitLapsWithSegmentInterval() {
-        var engine = SetTimingEngine(pool: PoolConfiguration(length: 25, unit: .yards))
-
-        engine.handleRawEvent(
-            RawSwimEvent(kind: .lap, startElapsed: 28.0, endElapsed: 28.0, recordedAtElapsed: 28.2, strokeStyle: .freestyle)
-        )
-        engine.handleRawEvent(
-            RawSwimEvent(kind: .lap, startElapsed: 56.0, endElapsed: 56.0, recordedAtElapsed: 56.2, strokeStyle: .freestyle)
-        )
-        engine.recordWallTapCandidate(
-            WallTapCandidate(elapsed: 55.0, peakAcceleration: 4.5, thresholdUsed: 3.2, accepted: true, source: .accelerometer)
-        )
-
-        let result = engine.handleRawEvent(
-            RawSwimEvent(kind: .segment, startElapsed: 2.2, endElapsed: 58.0, recordedAtElapsed: 58.1, strokeStyle: .freestyle)
-        )
+        let result = engine.handleRawEvent(lap(start: 56.0, end: 56.0))
 
         let set = result?.completedSet
-        #expect(set?.appleStartElapsed == 2.2)
-        #expect(set?.appleEndElapsed == 58.0)
-        #expect(set?.adjustedStartElapsed == 0.0)
+        #expect(set?.appleStartElapsed == 28.0)
+        #expect(set?.appleEndElapsed == 56.0)
+        #expect(set?.adjustedStartElapsed == 30.0)
         #expect(set?.adjustedEndElapsed == 55.0)
-        #expect(set?.adjustedDuration == 55.0)
         #expect(set?.lapCount == 2)
-        #expect(result?.adjustedIntervals.count == 3)
+        #expect(result?.adjustedIntervals.map(\.kind) == [.lap, .lap, .segment])
         #expect(result?.adjustedIntervals[1].endElapsed == 55.0)
-        #expect(result?.adjustedIntervals[1].startElapsed == 55.0)
     }
 
     @Test("Tracks best 100 unit pace across multiple sets")
     func tracksBestPaceAcrossMultipleSets() {
-        var engine = SetTimingEngine(pool: PoolConfiguration(length: 25, unit: .yards))
+        var engine = SetTimingEngine(pool: pool)
 
-        engine.handleRawEvent(RawSwimEvent(kind: .lap, startElapsed: 1.0, endElapsed: 30.0, recordedAtElapsed: 30.1))
-        engine.handleRawEvent(RawSwimEvent(kind: .lap, startElapsed: 30.0, endElapsed: 60.0, recordedAtElapsed: 60.1))
-        engine.recordWallTapCandidate(
-            WallTapCandidate(elapsed: 55.0, peakAcceleration: 4.0, thresholdUsed: 3.2, accepted: true, source: .simulated)
-        )
-        engine.handleRawEvent(RawSwimEvent(kind: .segment, startElapsed: 1.0, endElapsed: 60.0, recordedAtElapsed: 60.2))
+        engine.recordCountdownGo(at: 0.0)
+        engine.handleRawEvent(lap(start: 1.0, end: 30.0))
+        engine.recordSetFinish(finish(at: 55.0))
+        engine.handleRawEvent(lap(start: 30.0, end: 56.0))
         #expect(engine.bestPacePer100 == 110.0)
 
-        engine.handleRawEvent(RawSwimEvent(kind: .lap, startElapsed: 76.0, endElapsed: 100.0, recordedAtElapsed: 100.1))
-        engine.handleRawEvent(RawSwimEvent(kind: .lap, startElapsed: 100.0, endElapsed: 127.0, recordedAtElapsed: 127.1))
-        engine.recordWallTapCandidate(
-            WallTapCandidate(elapsed: 125.0, peakAcceleration: 4.1, thresholdUsed: 3.2, accepted: true, source: .simulated)
-        )
-        engine.handleRawEvent(RawSwimEvent(kind: .segment, startElapsed: 76.0, endElapsed: 127.0, recordedAtElapsed: 127.2))
+        engine.recordCountdownGo(at: 75.0)
+        engine.handleRawEvent(lap(start: 76.0, end: 100.0))
+        engine.recordSetFinish(finish(at: 125.0))
+        engine.handleRawEvent(lap(start: 100.0, end: 126.0))
         #expect(engine.bestPacePer100 == 100.0)
         #expect(engine.completedSets.count == 2)
+    }
+
+    private func lap(start: TimeInterval, end: TimeInterval) -> RawSwimEvent {
+        RawSwimEvent(kind: .lap, startElapsed: start, endElapsed: end, recordedAtElapsed: end + 5.0, strokeStyle: .freestyle)
+    }
+
+    private func segment(start: TimeInterval, end: TimeInterval, reportedAt: TimeInterval) -> RawSwimEvent {
+        RawSwimEvent(kind: .segment, startElapsed: start, endElapsed: end, recordedAtElapsed: reportedAt, strokeStyle: .freestyle)
+    }
+
+    private func finish(at spikeElapsed: TimeInterval) -> SetFinishDetection {
+        SetFinishDetection(
+            spikeElapsed: spikeElapsed,
+            peakAcceleration: 4.0,
+            stillnessStartElapsed: spikeElapsed + 0.3,
+            detectedAtElapsed: spikeElapsed + 4.3,
+            stillnessMotion: 0.05,
+            spikeThreshold: 2.5,
+            stillnessMotionLimit: 0.13
+        )
     }
 }

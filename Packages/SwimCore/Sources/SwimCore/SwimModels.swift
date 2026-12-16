@@ -123,6 +123,37 @@ public struct WallTapCandidate: Codable, Equatable, Sendable, Identifiable {
     }
 }
 
+public struct SetFinishDetection: Codable, Equatable, Sendable, Identifiable {
+    public let id: UUID
+    public let spikeElapsed: TimeInterval
+    public let peakAcceleration: Double
+    public let stillnessStartElapsed: TimeInterval
+    public let detectedAtElapsed: TimeInterval
+    public let stillnessMotion: Double
+    public let spikeThreshold: Double
+    public let stillnessMotionLimit: Double
+
+    public init(
+        id: UUID = UUID(),
+        spikeElapsed: TimeInterval,
+        peakAcceleration: Double,
+        stillnessStartElapsed: TimeInterval,
+        detectedAtElapsed: TimeInterval,
+        stillnessMotion: Double,
+        spikeThreshold: Double,
+        stillnessMotionLimit: Double
+    ) {
+        self.id = id
+        self.spikeElapsed = spikeElapsed
+        self.peakAcceleration = peakAcceleration
+        self.stillnessStartElapsed = stillnessStartElapsed
+        self.detectedAtElapsed = detectedAtElapsed
+        self.stillnessMotion = stillnessMotion
+        self.spikeThreshold = spikeThreshold
+        self.stillnessMotionLimit = stillnessMotionLimit
+    }
+}
+
 public enum SetStartResolution: String, Codable, Sendable, Hashable {
     case appleSnapped15s
     case actionButtonCountdown
@@ -166,7 +197,6 @@ public struct CompletedSwimSet: Codable, Equatable, Sendable, Identifiable {
     public let wallTapElapsed: TimeInterval?
     public let endResolution: SetEndResolution
     public let usedFallbackEndTime: Bool
-    public let tapThresholdUsed: Double
     public let strokeStyle: SwimStrokeStyle
 
     public init(
@@ -184,7 +214,6 @@ public struct CompletedSwimSet: Codable, Equatable, Sendable, Identifiable {
         wallTapElapsed: TimeInterval?,
         endResolution: SetEndResolution? = nil,
         usedFallbackEndTime: Bool,
-        tapThresholdUsed: Double,
         strokeStyle: SwimStrokeStyle
     ) {
         self.id = id
@@ -201,7 +230,6 @@ public struct CompletedSwimSet: Codable, Equatable, Sendable, Identifiable {
         self.wallTapElapsed = wallTapElapsed
         self.endResolution = endResolution ?? (usedFallbackEndTime ? .appleFallback : .wallTap)
         self.usedFallbackEndTime = usedFallbackEndTime
-        self.tapThresholdUsed = tapThresholdUsed
         self.strokeStyle = strokeStyle
     }
 
@@ -249,27 +277,15 @@ public struct HeartRateZoneSummary: Codable, Equatable, Sendable, Identifiable {
 
 public struct SwimSettings: Codable, Equatable, Sendable {
     public var pool: PoolConfiguration
-    public var tapAccelerationThreshold: Double
-    public var tapCooldownSeconds: TimeInterval
-    public var tapMatchWindowBeforeAppleEnd: TimeInterval
-    public var sideButtonTapMatchRadius: TimeInterval
     public var maxHeartRateOverride: Int?
     public var restingHeartRateOverride: Int?
 
     public init(
         pool: PoolConfiguration = .defaultPool,
-        tapAccelerationThreshold: Double = 3.2,
-        tapCooldownSeconds: TimeInterval = 1.5,
-        tapMatchWindowBeforeAppleEnd: TimeInterval = 20.0,
-        sideButtonTapMatchRadius: TimeInterval = 8.0,
         maxHeartRateOverride: Int? = nil,
         restingHeartRateOverride: Int? = nil
     ) {
         self.pool = pool
-        self.tapAccelerationThreshold = tapAccelerationThreshold
-        self.tapCooldownSeconds = tapCooldownSeconds
-        self.tapMatchWindowBeforeAppleEnd = tapMatchWindowBeforeAppleEnd
-        self.sideButtonTapMatchRadius = sideButtonTapMatchRadius
         self.maxHeartRateOverride = maxHeartRateOverride
         self.restingHeartRateOverride = restingHeartRateOverride
     }
@@ -280,10 +296,6 @@ public struct SwimSettings: Codable, Equatable, Sendable {
         let container = try decoder.container(keyedBy: CodingKeys.self)
         let defaults = SwimSettings.default
         pool = try container.decodeIfPresent(PoolConfiguration.self, forKey: .pool) ?? defaults.pool
-        tapAccelerationThreshold = try container.decodeIfPresent(Double.self, forKey: .tapAccelerationThreshold) ?? defaults.tapAccelerationThreshold
-        tapCooldownSeconds = try container.decodeIfPresent(TimeInterval.self, forKey: .tapCooldownSeconds) ?? defaults.tapCooldownSeconds
-        tapMatchWindowBeforeAppleEnd = try container.decodeIfPresent(TimeInterval.self, forKey: .tapMatchWindowBeforeAppleEnd) ?? defaults.tapMatchWindowBeforeAppleEnd
-        sideButtonTapMatchRadius = try container.decodeIfPresent(TimeInterval.self, forKey: .sideButtonTapMatchRadius) ?? defaults.sideButtonTapMatchRadius
         maxHeartRateOverride = try container.decodeIfPresent(Int.self, forKey: .maxHeartRateOverride)
         restingHeartRateOverride = try container.decodeIfPresent(Int.self, forKey: .restingHeartRateOverride)
     }
@@ -298,6 +310,7 @@ public struct WorkoutDebugRecord: Codable, Equatable, Sendable, Identifiable {
     public let sets: [CompletedSwimSet]
     public let rawEvents: [RawSwimEvent]
     public let wallTapCandidates: [WallTapCandidate]
+    public let setFinishDetections: [SetFinishDetection]
     public let accelerometerSamples: [AccelerometerSample]
     public let recordedSampleCount: Int
     public let heartRateZones: [HeartRateZoneSummary]
@@ -314,6 +327,7 @@ public struct WorkoutDebugRecord: Codable, Equatable, Sendable, Identifiable {
         sets: [CompletedSwimSet],
         rawEvents: [RawSwimEvent],
         wallTapCandidates: [WallTapCandidate],
+        setFinishDetections: [SetFinishDetection],
         accelerometerSamples: [AccelerometerSample],
         recordedSampleCount: Int? = nil,
         heartRateZones: [HeartRateZoneSummary],
@@ -329,6 +343,7 @@ public struct WorkoutDebugRecord: Codable, Equatable, Sendable, Identifiable {
         self.sets = sets
         self.rawEvents = rawEvents
         self.wallTapCandidates = wallTapCandidates
+        self.setFinishDetections = setFinishDetections
         self.accelerometerSamples = accelerometerSamples
         self.recordedSampleCount = recordedSampleCount ?? accelerometerSamples.count
         self.heartRateZones = heartRateZones
