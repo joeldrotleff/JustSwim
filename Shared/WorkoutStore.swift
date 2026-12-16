@@ -7,6 +7,7 @@ import SwimCore
 final class WorkoutStore {
     var settings: SwimSettings
     var isWorkoutActive = false
+    var isEndingWorkout = false
     var isPaused = false
     var elapsed: TimeInterval = 0
     var engine: SetTimingEngine
@@ -69,12 +70,18 @@ final class WorkoutStore {
     }
 
     func prepare() async {
-        guard !isWorkoutActive, await device.prepareAndRecoverActiveWorkout() else { return }
-        isWorkoutActive = true
-        isPaused = false
-        elapsed = device.workoutElapsed(at: .now) ?? 0
-        clock.set(elapsed)
-        startClockLoop()
+        guard !isWorkoutActive, !isEndingWorkout,
+              let recovered = await device.prepareAndRecoverActiveWorkout(clock: clock),
+              !isWorkoutActive
+        else {
+            return
+        }
+        beginTracking(
+            workoutID: recovered.id,
+            startDate: recovered.startDate,
+            elapsed: device.workoutElapsed(at: .now) ?? 0,
+            isPaused: recovered.isPaused
+        )
     }
 
     func updatePool(_ pool: PoolConfiguration) {
@@ -85,9 +92,29 @@ final class WorkoutStore {
     }
 
     func startWorkout() {
-        guard !isWorkoutActive else { return }
+        guard !isWorkoutActive, !isEndingWorkout else { return }
+        let workoutID = UUID()
+        beginTracking(workoutID: workoutID, startDate: Date(), elapsed: 0, isPaused: false)
+
+        let pool = settings.pool
+        Task {
+            do {
+                workoutStartDate = try await device.startWorkout(id: workoutID, pool: pool, clock: clock)
+                device.enableWaterLock()
+            } catch {
+                showNotice("HealthKit: \(error.localizedDescription)")
+            }
+        }
+    }
+
+    private func beginTracking(
+        workoutID: UUID,
+        startDate: Date,
+        elapsed startElapsed: TimeInterval,
+        isPaused startsPaused: Bool
+    ) {
         lastEndedWorkout = nil
-        activeWorkoutID = UUID()
+        activeWorkoutID = workoutID
         engine = SetTimingEngine(settings: settings)
         tapDetector = WallTapDetector(
             accelerationThreshold: settings.tapAccelerationThreshold,
@@ -97,24 +124,14 @@ final class WorkoutStore {
         recentSamplesPreview = []
         recordedSampleCount = 0
         activeCalories = 0
-        elapsed = 0
-        clock.set(0)
-        workoutStartDate = Date()
-        isPaused = false
+        elapsed = startElapsed
+        clock.set(startElapsed)
+        workoutStartDate = startDate
+        isPaused = startsPaused
         isWorkoutActive = true
         startClockLoop()
 
-        let workoutID = activeWorkoutID
-        let pool = settings.pool
         let currentSettings = settings
-        Task {
-            do {
-                workoutStartDate = try await device.startWorkout(id: workoutID, pool: pool, clock: clock)
-                device.enableWaterLock()
-            } catch {
-                showNotice("HealthKit: \(error.localizedDescription)")
-            }
-        }
         Task {
             let tracker = await device.heartRateZoneTracker(settings: currentSettings)
             guard isWorkoutActive, activeWorkoutID == workoutID else { return }
@@ -143,7 +160,7 @@ final class WorkoutStore {
     }
 
     func startSetCountdown() {
-        guard setCountdownTask == nil else { return }
+        guard setCountdownTask == nil, !isEndingWorkout else { return }
         if !isWorkoutActive {
             startWorkout()
         } else if isPaused {
@@ -185,9 +202,11 @@ final class WorkoutStore {
 
         isWorkoutActive = false
         isPaused = false
-        lastEndedWorkout = record
+        isEndingWorkout = true
         Task {
             await device.endWorkout(saving: record)
+            lastEndedWorkout = record
+            isEndingWorkout = false
         }
     }
 

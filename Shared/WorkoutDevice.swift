@@ -17,12 +17,18 @@ struct WorkoutDeviceHandlers {
     var error: (String) -> Void
 }
 
+struct RecoveredWorkout {
+    let id: UUID
+    let startDate: Date
+    let isPaused: Bool
+}
+
 protocol WorkoutDevice: AnyObject {
     var handlers: WorkoutDeviceHandlers? { get set }
 
     func workoutElapsed(at date: Date) -> TimeInterval?
 
-    func prepareAndRecoverActiveWorkout() async -> Bool
+    func prepareAndRecoverActiveWorkout(clock: WorkoutClock) async -> RecoveredWorkout?
     func startWorkout(id: UUID, pool: PoolConfiguration, clock: WorkoutClock) async throws -> Date
     func heartRateZoneTracker(settings: SwimSettings) async -> HeartRateZoneTracker
     func pause()

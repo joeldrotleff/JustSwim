@@ -57,8 +57,8 @@ final class SimulatedWatch: WorkoutDevice {
         }
     }
 
-    func prepareAndRecoverActiveWorkout() async -> Bool {
-        false
+    func prepareAndRecoverActiveWorkout(clock _: WorkoutClock) async -> RecoveredWorkout? {
+        nil
     }
 
     func startWorkout(id _: UUID, pool _: PoolConfiguration, clock _: WorkoutClock) async throws -> Date {

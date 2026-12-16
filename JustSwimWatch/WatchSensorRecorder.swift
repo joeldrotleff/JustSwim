@@ -39,7 +39,9 @@ final nonisolated class WatchSensorRecorder: @unchecked Sendable {
                     at: url.deletingLastPathComponent(),
                     withIntermediateDirectories: true
                 )
-                try? "\(AccelerometerSample.csvHeader)\n".write(to: url, atomically: true, encoding: .utf8)
+                if !FileManager.default.fileExists(atPath: url.path) {
+                    try? "\(AccelerometerSample.csvHeader)\n".write(to: url, atomically: true, encoding: .utf8)
+                }
                 fileHandle = try? FileHandle(forWritingTo: url)
                 _ = try? fileHandle?.seekToEnd()
             }

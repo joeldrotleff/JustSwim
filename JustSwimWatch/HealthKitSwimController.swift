@@ -197,23 +197,29 @@ final class HealthKitSwimController: NSObject {
         }
     }
 
-    func recoverActiveWorkoutIfNeeded() async -> Bool {
-        guard HKHealthStore.isHealthDataAvailable() else { return false }
-        do {
-            guard let recovered = try await healthStore.recoverActiveWorkoutSession() else {
-                return false
-            }
-            let recoveredBuilder = recovered.associatedWorkoutBuilder()
-            recoveredBuilder.shouldCollectWorkoutEvents = false
-            recovered.delegate = self
-            recoveredBuilder.delegate = self
-            session = recovered
-            builder = recoveredBuilder
-            workoutStartDate = recovered.startDate ?? Date()
-            return true
-        } catch {
-            return false
+    func recoverActiveWorkout() async -> (startDate: Date, isPaused: Bool)? {
+        guard session == nil, HKHealthStore.isHealthDataAvailable(),
+              let recovered = try? await healthStore.recoverActiveWorkoutSession(),
+              session == nil
+        else {
+            return nil
         }
+        let recoveredBuilder = recovered.associatedWorkoutBuilder()
+        recoveredBuilder.dataSource = HKLiveWorkoutDataSource(
+            healthStore: healthStore,
+            workoutConfiguration: recovered.workoutConfiguration
+        )
+        recovered.delegate = self
+        recoveredBuilder.delegate = self
+        session = recovered
+        builder = recoveredBuilder
+        let startDate = recoveredBuilder.startDate ?? recovered.startDate ?? Date()
+        workoutStartDate = startDate
+        let isPaused = recovered.state == .paused
+        if isPaused {
+            activePauseStart = Date()
+        }
+        return (startDate, isPaused)
     }
 
     private func cleanupSession() {

@@ -8,6 +8,9 @@ struct WatchRootView<ActiveWorkout: View>: View {
         Group {
             if store.isWorkoutActive {
                 activeWorkout()
+            } else if store.isEndingWorkout {
+                ProgressView("Saving Workout")
+                    .tint(SwimPalette.workoutGreen)
             } else if let record = store.lastEndedWorkout {
                 WorkoutSummaryView(record: record)
             } else {

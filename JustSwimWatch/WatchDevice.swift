@@ -7,6 +7,8 @@ final class WatchDevice: WorkoutDevice {
 
     private let healthKit = HealthKitSwimController()
     private let sensorRecorder = WatchSensorRecorder()
+    private let defaults = UserDefaults.standard
+    private let activeWorkoutIDKey = "com.joeldrotleff.JustSwim.activeWorkoutID"
 
     init() {
         healthKit.onRawEvent = { [weak self] event in self?.handlers?.appleEvent(event) }
@@ -20,17 +22,30 @@ final class WatchDevice: WorkoutDevice {
         healthKit.liveElapsedTime(at: date)
     }
 
-    func prepareAndRecoverActiveWorkout() async -> Bool {
-        if await healthKit.recoverActiveWorkoutIfNeeded() {
-            return true
+    func prepareAndRecoverActiveWorkout(clock: WorkoutClock) async -> RecoveredWorkout? {
+        guard let recovered = await healthKit.recoverActiveWorkout() else {
+            try? await healthKit.requestAuthorizationIfNeeded()
+            return nil
         }
-        try? await healthKit.requestAuthorizationIfNeeded()
-        return false
+        let id = defaults.string(forKey: activeWorkoutIDKey).flatMap(UUID.init(uuidString:)) ?? UUID()
+        defaults.set(id.uuidString, forKey: activeWorkoutIDKey)
+        clock.set(healthKit.liveElapsedTime(at: .now) ?? 0)
+        startRecordingSensors(workoutID: id, clock: clock)
+        StartPoolSwimIntent.donateActionButtonCountdown()
+        return RecoveredWorkout(id: id, startDate: recovered.startDate, isPaused: recovered.isPaused)
     }
 
     func startWorkout(id: UUID, pool: PoolConfiguration, clock: WorkoutClock) async throws -> Date {
+        defaults.set(id.uuidString, forKey: activeWorkoutIDKey)
+        startRecordingSensors(workoutID: id, clock: clock)
+        let startDate = try await healthKit.startPoolSwim(pool: pool)
+        StartPoolSwimIntent.donateActionButtonCountdown()
+        return startDate
+    }
+
+    private func startRecordingSensors(workoutID: UUID, clock: WorkoutClock) {
         sensorRecorder.start(
-            workoutID: id,
+            workoutID: workoutID,
             elapsedProvider: { clock.get() },
             onSample: { [weak self] sample in
                 Task { @MainActor [weak self] in
@@ -38,9 +53,6 @@ final class WatchDevice: WorkoutDevice {
                 }
             }
         )
-        let startDate = try await healthKit.startPoolSwim(pool: pool)
-        StartPoolSwimIntent.donateActionButtonCountdown()
-        return startDate
     }
 
     func heartRateZoneTracker(settings: SwimSettings) async -> HeartRateZoneTracker {
@@ -60,6 +72,7 @@ final class WatchDevice: WorkoutDevice {
     }
 
     func endWorkout(saving record: WorkoutDebugRecord) async {
+        defaults.removeObject(forKey: activeWorkoutIDKey)
         _ = await healthKit.end()
         await sensorRecorder.finish()
         WorkoutRecordFiles.save(record)
