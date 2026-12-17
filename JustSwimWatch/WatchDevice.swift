@@ -29,7 +29,7 @@ final class WatchDevice: WorkoutDevice {
         }
         let id = defaults.string(forKey: activeWorkoutIDKey).flatMap(UUID.init(uuidString:)) ?? UUID()
         defaults.set(id.uuidString, forKey: activeWorkoutIDKey)
-        clock.set(healthKit.liveElapsedTime(at: .now) ?? 0)
+        clock.set(healthKit.liveElapsedTime(at: .now) ?? 0, isRunning: !recovered.isPaused)
         startRecordingSensors(workoutID: id, clock: clock)
         StartPoolSwimIntent.donateActionButtonCountdown()
         return RecoveredWorkout(id: id, startDate: recovered.startDate, isPaused: recovered.isPaused)

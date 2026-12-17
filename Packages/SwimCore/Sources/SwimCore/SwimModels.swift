@@ -123,37 +123,6 @@ public struct WallTapCandidate: Codable, Equatable, Sendable, Identifiable {
     }
 }
 
-public struct SetFinishDetection: Codable, Equatable, Sendable, Identifiable {
-    public let id: UUID
-    public let spikeElapsed: TimeInterval
-    public let peakAcceleration: Double
-    public let stillnessStartElapsed: TimeInterval
-    public let detectedAtElapsed: TimeInterval
-    public let stillnessMotion: Double
-    public let spikeThreshold: Double
-    public let stillnessMotionLimit: Double
-
-    public init(
-        id: UUID = UUID(),
-        spikeElapsed: TimeInterval,
-        peakAcceleration: Double,
-        stillnessStartElapsed: TimeInterval,
-        detectedAtElapsed: TimeInterval,
-        stillnessMotion: Double,
-        spikeThreshold: Double,
-        stillnessMotionLimit: Double
-    ) {
-        self.id = id
-        self.spikeElapsed = spikeElapsed
-        self.peakAcceleration = peakAcceleration
-        self.stillnessStartElapsed = stillnessStartElapsed
-        self.detectedAtElapsed = detectedAtElapsed
-        self.stillnessMotion = stillnessMotion
-        self.spikeThreshold = spikeThreshold
-        self.stillnessMotionLimit = stillnessMotionLimit
-    }
-}
-
 public enum SetStartResolution: String, Codable, Sendable, Hashable {
     case appleSnapped15s
     case actionButtonCountdown
@@ -169,15 +138,13 @@ public enum SetStartResolution: String, Codable, Sendable, Hashable {
 public enum SetEndResolution: String, Codable, Sendable, Hashable {
     case sideButtonMatchedTap
     case sideButtonFallback
-    case wallTap
     case appleFallback
 
     public var displayName: String {
         switch self {
-        case .sideButtonMatchedTap: "Side buttons -> nearest tap"
-        case .sideButtonFallback: "Side buttons (tap not detected)"
-        case .wallTap: "Wall tap"
-        case .appleFallback: "Apple fallback (tap not detected)"
+        case .sideButtonMatchedTap: "Wall touch before the button press"
+        case .sideButtonFallback: "Button press (no wall touch found)"
+        case .appleFallback: "Apple's set end (no button press)"
         }
     }
 }
@@ -195,6 +162,7 @@ public struct CompletedSwimSet: Codable, Equatable, Sendable, Identifiable {
     public let startResolution: SetStartResolution
     public let explicitEndSignalElapsed: TimeInterval?
     public let wallTapElapsed: TimeInterval?
+    public let wallTouchPeakAcceleration: Double?
     public let endResolution: SetEndResolution
     public let usedFallbackEndTime: Bool
     public let strokeStyle: SwimStrokeStyle
@@ -212,7 +180,8 @@ public struct CompletedSwimSet: Codable, Equatable, Sendable, Identifiable {
         startResolution: SetStartResolution = .appleSnapped15s,
         explicitEndSignalElapsed: TimeInterval? = nil,
         wallTapElapsed: TimeInterval?,
-        endResolution: SetEndResolution? = nil,
+        wallTouchPeakAcceleration: Double? = nil,
+        endResolution: SetEndResolution,
         usedFallbackEndTime: Bool,
         strokeStyle: SwimStrokeStyle
     ) {
@@ -228,7 +197,8 @@ public struct CompletedSwimSet: Codable, Equatable, Sendable, Identifiable {
         self.startResolution = startResolution
         self.explicitEndSignalElapsed = explicitEndSignalElapsed
         self.wallTapElapsed = wallTapElapsed
-        self.endResolution = endResolution ?? (usedFallbackEndTime ? .appleFallback : .wallTap)
+        self.wallTouchPeakAcceleration = wallTouchPeakAcceleration
+        self.endResolution = endResolution
         self.usedFallbackEndTime = usedFallbackEndTime
         self.strokeStyle = strokeStyle
     }
@@ -309,8 +279,6 @@ public struct WorkoutDebugRecord: Codable, Equatable, Sendable, Identifiable {
     public let pool: PoolConfiguration
     public let sets: [CompletedSwimSet]
     public let rawEvents: [RawSwimEvent]
-    public let wallTapCandidates: [WallTapCandidate]
-    public let setFinishDetections: [SetFinishDetection]
     public let accelerometerSamples: [AccelerometerSample]
     public let recordedSampleCount: Int
     public let heartRateZones: [HeartRateZoneSummary]
@@ -326,8 +294,6 @@ public struct WorkoutDebugRecord: Codable, Equatable, Sendable, Identifiable {
         pool: PoolConfiguration,
         sets: [CompletedSwimSet],
         rawEvents: [RawSwimEvent],
-        wallTapCandidates: [WallTapCandidate],
-        setFinishDetections: [SetFinishDetection],
         accelerometerSamples: [AccelerometerSample],
         recordedSampleCount: Int? = nil,
         heartRateZones: [HeartRateZoneSummary],
@@ -342,8 +308,6 @@ public struct WorkoutDebugRecord: Codable, Equatable, Sendable, Identifiable {
         self.pool = pool
         self.sets = sets
         self.rawEvents = rawEvents
-        self.wallTapCandidates = wallTapCandidates
-        self.setFinishDetections = setFinishDetections
         self.accelerometerSamples = accelerometerSamples
         self.recordedSampleCount = recordedSampleCount ?? accelerometerSamples.count
         self.heartRateZones = heartRateZones

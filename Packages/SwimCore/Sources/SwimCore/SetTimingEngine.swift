@@ -3,7 +3,7 @@ import Foundation
 public enum SwimSetPhase: Equatable, Sendable {
     case ready
     case swimming(lapsInCurrentSet: Int, setStartElapsed: TimeInterval?)
-    case waitingForLastLap(setEndElapsed: TimeInterval, lapsInCurrentSet: Int)
+    case waitingForLastLap(estimatedSet: CompletedSwimSet)
     case resting(lastSet: CompletedSwimSet)
 }
 
@@ -41,25 +41,30 @@ public struct SetFinalizationResult: Equatable, Sendable {
 
 public struct SetTimingEngine: Sendable {
     private struct SetEnd: Sendable {
-        var elapsed: TimeInterval
-        var explicitEndSignalElapsed: TimeInterval?
-        var wallTapElapsed: TimeInterval?
-        var resolution: SetEndResolution
+        let buttonPressElapsed: TimeInterval
+        let wallTouch: WallTapCandidate?
+
+        var elapsed: TimeInterval {
+            wallTouch?.elapsed ?? buttonPressElapsed
+        }
+    }
+
+    private struct BuiltSet {
+        let set: CompletedSwimSet
+        let laps: [RawSwimEvent]
+        let lapsForNextSet: [RawSwimEvent]
+        let countdownGo: TimeInterval?
     }
 
     public var pool: PoolConfiguration
     public var lateSetEndWindow: TimeInterval
-    public var sideButtonFinishMatchRadius: TimeInterval
     public var countdownMatchWindowBeforeAppleStart: TimeInterval
     public var lastLapMatchWindow: TimeInterval
     public var lastLapWaitSeconds: TimeInterval
-    public var minimumSetSeconds: TimeInterval
 
     public private(set) var phase: SwimSetPhase = .ready
     public private(set) var completedSets: [CompletedSwimSet] = []
     public private(set) var rawEvents: [RawSwimEvent] = []
-    public private(set) var wallTapCandidates: [WallTapCandidate] = []
-    public private(set) var setFinishDetections: [SetFinishDetection] = []
     public private(set) var totalLaps: Int = 0
     public private(set) var totalDistance: Int = 0
     public private(set) var bestPacePer100: TimeInterval?
@@ -73,19 +78,15 @@ public struct SetTimingEngine: Sendable {
     public init(
         pool: PoolConfiguration = .defaultPool,
         lateSetEndWindow: TimeInterval = 6.0,
-        sideButtonFinishMatchRadius: TimeInterval = 8.0,
         countdownMatchWindowBeforeAppleStart: TimeInterval = 30.0,
         lastLapMatchWindow: TimeInterval = 8.0,
-        lastLapWaitSeconds: TimeInterval = 20.0,
-        minimumSetSeconds: TimeInterval = 10.0
+        lastLapWaitSeconds: TimeInterval = 20.0
     ) {
         self.pool = pool
         self.lateSetEndWindow = lateSetEndWindow
-        self.sideButtonFinishMatchRadius = sideButtonFinishMatchRadius
         self.countdownMatchWindowBeforeAppleStart = countdownMatchWindowBeforeAppleStart
         self.lastLapMatchWindow = lastLapMatchWindow
         self.lastLapWaitSeconds = lastLapWaitSeconds
-        self.minimumSetSeconds = minimumSetSeconds
     }
 
     public init(settings: SwimSettings) {
@@ -126,128 +127,62 @@ public struct SetTimingEngine: Sendable {
         }
     }
 
-    public mutating func recordSpike(_ spike: WallTapCandidate) {
-        wallTapCandidates.append(spike)
-    }
-
     @discardableResult
-    public mutating func recordSetFinish(_ finish: SetFinishDetection) -> SetFinalizationResult? {
-        setFinishDetections.append(finish)
+    public mutating func recordSetEndPress(
+        at pressElapsed: TimeInterval,
+        wallTouch: WallTapCandidate?
+    ) -> SetFinalizationResult? {
+        var metadata = ["intent": "setEndPress"]
+        if let wallTouch {
+            metadata["wallTouchElapsed"] = String(format: "%.3f", wallTouch.elapsed)
+            metadata["wallTouchPeakAcceleration"] = String(format: "%.2f", wallTouch.peakAcceleration)
+        }
+        rawEvents.append(
+            RawSwimEvent(
+                kind: .pauseOrResumeRequest,
+                startElapsed: pressElapsed,
+                endElapsed: pressElapsed,
+                recordedAtElapsed: pressElapsed,
+                metadataSummary: metadata
+            )
+        )
+        let setEnd = SetEnd(buttonPressElapsed: pressElapsed, wallTouch: wallTouch)
 
         switch phase {
-        case let .swimming(_, setStart):
-            if let setStart, finish.spikeElapsed - setStart < minimumSetSeconds {
-                return nil
-            }
-            return beginWaitingForLastLap(
-                SetEnd(elapsed: finish.spikeElapsed, wallTapElapsed: finish.spikeElapsed, resolution: .wallTap)
-            )
-
-        case .waitingForLastLap:
-            guard var setEnd = pendingSetEnd,
-                  setEnd.wallTapElapsed == nil,
-                  let buttonElapsed = setEnd.explicitEndSignalElapsed,
-                  abs(finish.spikeElapsed - buttonElapsed) <= sideButtonFinishMatchRadius
-            else {
-                return nil
-            }
-            setEnd.elapsed = finish.spikeElapsed
-            setEnd.wallTapElapsed = finish.spikeElapsed
-            setEnd.resolution = .sideButtonMatchedTap
+        case .swimming:
             pendingSetEnd = setEnd
-            phase = .waitingForLastLap(setEndElapsed: setEnd.elapsed, lapsInCurrentSet: pendingLapsInCurrentSet.count)
+            if pendingLapsInCurrentSet.contains(where: { $0.endElapsed >= setEnd.elapsed - lastLapMatchWindow }) {
+                return finalizeSet(appleSegment: nil)
+            }
+            phase = .waitingForLastLap(estimatedSet: buildSet(appleSegment: nil, countsUnreportedLastLap: true).set)
             return nil
 
         case let .resting(lastSet):
             guard lastSet.endResolution == .appleFallback,
-                  finish.spikeElapsed > lastSet.adjustedStartElapsed,
-                  finish.spikeElapsed - lastSet.appleEndElapsed <= lateSetEndWindow
+                  pressElapsed - lastSet.appleEndElapsed <= lateSetEndWindow
             else {
                 return nil
             }
-            return replaceLastSetEnd(
-                lastSet,
-                end: finish.spikeElapsed,
-                explicitEndSignal: nil,
-                wallTapElapsed: finish.spikeElapsed,
-                resolution: .wallTap
-            )
+            return moveLastSetEnd(lastSet, to: setEnd)
 
-        case .ready:
-            return nil
-        }
-    }
-
-    @discardableResult
-    public mutating func recordExplicitSetEnd(at elapsed: TimeInterval) -> SetFinalizationResult? {
-        rawEvents.append(
-            RawSwimEvent(
-                kind: .pauseOrResumeRequest,
-                startElapsed: elapsed,
-                endElapsed: elapsed,
-                recordedAtElapsed: elapsed,
-                metadataSummary: ["intent": "explicitSetEnd"]
-            )
-        )
-
-        switch phase {
-        case .swimming:
-            let finish = finishDetection(near: elapsed)
-            return beginWaitingForLastLap(
-                SetEnd(
-                    elapsed: finish?.spikeElapsed ?? elapsed,
-                    explicitEndSignalElapsed: elapsed,
-                    wallTapElapsed: finish?.spikeElapsed,
-                    resolution: finish != nil ? .sideButtonMatchedTap : .sideButtonFallback
-                )
-            )
-
-        case .waitingForLastLap:
-            guard var setEnd = pendingSetEnd, setEnd.explicitEndSignalElapsed == nil else { return nil }
-            setEnd.explicitEndSignalElapsed = elapsed
-            if setEnd.wallTapElapsed != nil {
-                setEnd.resolution = .sideButtonMatchedTap
-            }
-            pendingSetEnd = setEnd
-            return nil
-
-        case let .resting(lastSet):
-            guard lastSet.explicitEndSignalElapsed == nil,
-                  elapsed - lastSet.appleEndElapsed <= lateSetEndWindow
-            else {
-                return nil
-            }
-            let finish = finishDetection(near: elapsed)
-            let wallTapElapsed = finish?.spikeElapsed ?? lastSet.wallTapElapsed
-            return replaceLastSetEnd(
-                lastSet,
-                end: wallTapElapsed ?? elapsed,
-                explicitEndSignal: elapsed,
-                wallTapElapsed: wallTapElapsed,
-                resolution: wallTapElapsed != nil ? .sideButtonMatchedTap : .sideButtonFallback
-            )
-
-        case .ready:
+        case .ready, .waitingForLastLap:
             return nil
         }
     }
 
     @discardableResult
     public mutating func advanceClock(to elapsed: TimeInterval) -> SetFinalizationResult? {
-        guard case let .waitingForLastLap(setEnd, _) = phase,
-              elapsed - setEnd >= lastLapWaitSeconds
+        guard case .waitingForLastLap = phase,
+              let setEnd = pendingSetEnd,
+              elapsed - setEnd.elapsed >= lastLapWaitSeconds
         else {
             return nil
         }
-        return finalizeSet(appleSegment: nil)
+        return finalizeSet(appleSegment: nil, countsUnreportedLastLap: true)
     }
 
     @discardableResult
     public mutating func handleRawEvent(_ event: RawSwimEvent) -> SetFinalizationResult? {
-        if event.kind == .pauseOrResumeRequest {
-            return recordExplicitSetEnd(at: event.recordedAtElapsed)
-        }
-
         rawEvents.append(event)
 
         switch event.kind {
@@ -263,7 +198,7 @@ public struct SetTimingEngine: Sendable {
     @discardableResult
     public mutating func finalizeOpenSetIfNeeded(at elapsed: TimeInterval) -> SetFinalizationResult? {
         if case .waitingForLastLap = phase {
-            return finalizeSet(appleSegment: nil)
+            return finalizeSet(appleSegment: nil, countsUnreportedLastLap: true)
         }
         guard !pendingLapsInCurrentSet.isEmpty else { return nil }
         let startGuess = countdownSetStartElapsed ?? pendingLapsInCurrentSet.first?.startElapsed ?? max(0, elapsed - 30.0)
@@ -280,16 +215,16 @@ public struct SetTimingEngine: Sendable {
 
     private mutating func handleLap(_ lap: RawSwimEvent) -> SetFinalizationResult? {
         var result: SetFinalizationResult?
-        if case let .waitingForLastLap(setEnd, _) = phase {
-            if lap.endElapsed <= setEnd + lastLapMatchWindow {
+        if case .waitingForLastLap = phase, let setEnd = pendingSetEnd {
+            if lap.endElapsed <= setEnd.elapsed + lastLapMatchWindow {
                 addLap(lap)
-                if lap.endElapsed >= setEnd - lastLapMatchWindow {
+                if lap.endElapsed >= setEnd.elapsed - lastLapMatchWindow {
                     return finalizeSet(appleSegment: nil)
                 }
-                phase = .waitingForLastLap(setEndElapsed: setEnd, lapsInCurrentSet: pendingLapsInCurrentSet.count)
+                phase = .waitingForLastLap(estimatedSet: buildSet(appleSegment: nil, countsUnreportedLastLap: true).set)
                 return nil
             }
-            result = finalizeSet(appleSegment: nil)
+            result = finalizeSet(appleSegment: nil, countsUnreportedLastLap: true)
         }
 
         addLap(lap)
@@ -317,29 +252,7 @@ public struct SetTimingEngine: Sendable {
         return finalizeSet(appleSegment: segment)
     }
 
-    private mutating func beginWaitingForLastLap(_ setEnd: SetEnd) -> SetFinalizationResult? {
-        pendingSetEnd = setEnd
-        if pendingLapsInCurrentSet.contains(where: { $0.endElapsed >= setEnd.elapsed - lastLapMatchWindow }) {
-            return finalizeSet(appleSegment: nil)
-        }
-        phase = .waitingForLastLap(setEndElapsed: setEnd.elapsed, lapsInCurrentSet: pendingLapsInCurrentSet.count)
-        return nil
-    }
-
-    private func finishDetection(near elapsed: TimeInterval) -> SetFinishDetection? {
-        let lowerBound = lastCompletedSet?.adjustedEndElapsed ?? 0
-        return setFinishDetections
-            .filter { $0.spikeElapsed > lowerBound && abs($0.spikeElapsed - elapsed) <= sideButtonFinishMatchRadius }
-            .min { abs($0.spikeElapsed - elapsed) < abs($1.spikeElapsed - elapsed) }
-    }
-
-    private mutating func replaceLastSetEnd(
-        _ lastSet: CompletedSwimSet,
-        end: TimeInterval,
-        explicitEndSignal: TimeInterval?,
-        wallTapElapsed: TimeInterval?,
-        resolution: SetEndResolution
-    ) -> SetFinalizationResult? {
+    private mutating func moveLastSetEnd(_ lastSet: CompletedSwimSet, to setEnd: SetEnd) -> SetFinalizationResult? {
         guard let lastIndex = completedSets.indices.last else { return nil }
         let updated = CompletedSwimSet(
             id: lastSet.id,
@@ -350,12 +263,13 @@ public struct SetTimingEngine: Sendable {
             appleStartElapsed: lastSet.appleStartElapsed,
             appleEndElapsed: lastSet.appleEndElapsed,
             adjustedStartElapsed: lastSet.adjustedStartElapsed,
-            adjustedEndElapsed: end > lastSet.adjustedStartElapsed ? end : lastSet.adjustedEndElapsed,
+            adjustedEndElapsed: setEnd.elapsed > lastSet.adjustedStartElapsed ? setEnd.elapsed : lastSet.adjustedEndElapsed,
             startResolution: lastSet.startResolution,
-            explicitEndSignalElapsed: explicitEndSignal,
-            wallTapElapsed: wallTapElapsed,
-            endResolution: resolution,
-            usedFallbackEndTime: wallTapElapsed == nil,
+            explicitEndSignalElapsed: setEnd.buttonPressElapsed,
+            wallTapElapsed: setEnd.wallTouch?.elapsed,
+            wallTouchPeakAcceleration: setEnd.wallTouch?.peakAcceleration,
+            endResolution: setEnd.wallTouch != nil ? .sideButtonMatchedTap : .sideButtonFallback,
+            usedFallbackEndTime: setEnd.wallTouch == nil,
             strokeStyle: lastSet.strokeStyle
         )
         completedSets[lastIndex] = updated
@@ -367,13 +281,13 @@ public struct SetTimingEngine: Sendable {
         )
     }
 
-    private mutating func finalizeSet(appleSegment: RawSwimEvent?) -> SetFinalizationResult? {
+    private func buildSet(appleSegment: RawSwimEvent?, countsUnreportedLastLap: Bool) -> BuiltSet {
         let setEnd = pendingSetEnd
         let lapCutoff = setEnd.map { $0.elapsed + lastLapMatchWindow } ?? (appleSegment?.endElapsed ?? .infinity) + 1.0
         let laps = pendingLapsInCurrentSet.filter { $0.endElapsed <= lapCutoff }
         let lapsForNextSet = pendingLapsInCurrentSet.filter { $0.endElapsed > lapCutoff }
 
-        let lapCount = max(laps.count, 1)
+        let lapCount = max(countsUnreportedLastLap ? laps.count + 1 : laps.count, 1)
         let distance = lapCount * pool.length
 
         let appleStart: TimeInterval
@@ -411,12 +325,14 @@ public struct SetTimingEngine: Sendable {
             adjustedEnd = max(appleEnd, adjustedStart)
         }
 
-        let stroke = dominantStroke(
-            laps: laps,
-            fallback: appleSegment?.strokeStyle ?? .freestyle
-        )
+        let endResolution: SetEndResolution
+        if let setEnd {
+            endResolution = setEnd.wallTouch != nil ? .sideButtonMatchedTap : .sideButtonFallback
+        } else {
+            endResolution = .appleFallback
+        }
 
-        let completedSet = CompletedSwimSet(
+        let set = CompletedSwimSet(
             setNumber: completedSets.count + 1,
             lapCount: lapCount,
             distance: distance,
@@ -426,27 +342,36 @@ public struct SetTimingEngine: Sendable {
             adjustedStartElapsed: adjustedStart,
             adjustedEndElapsed: adjustedEnd,
             startResolution: startResolution,
-            explicitEndSignalElapsed: setEnd?.explicitEndSignalElapsed,
-            wallTapElapsed: setEnd?.wallTapElapsed,
-            endResolution: setEnd?.resolution ?? .appleFallback,
-            usedFallbackEndTime: setEnd?.wallTapElapsed == nil,
-            strokeStyle: stroke
+            explicitEndSignalElapsed: setEnd?.buttonPressElapsed,
+            wallTapElapsed: setEnd?.wallTouch?.elapsed,
+            wallTouchPeakAcceleration: setEnd?.wallTouch?.peakAcceleration,
+            endResolution: endResolution,
+            usedFallbackEndTime: setEnd?.wallTouch == nil,
+            strokeStyle: dominantStroke(laps: laps, fallback: appleSegment?.strokeStyle ?? .freestyle)
         )
+        return BuiltSet(set: set, laps: laps, lapsForNextSet: lapsForNextSet, countdownGo: countdownGo)
+    }
 
-        let adjustedIntervals = buildAdjustedIntervals(completedSet: completedSet, rawLaps: laps)
+    private mutating func finalizeSet(
+        appleSegment: RawSwimEvent?,
+        countsUnreportedLastLap: Bool = false
+    ) -> SetFinalizationResult? {
+        let built = buildSet(appleSegment: appleSegment, countsUnreportedLastLap: countsUnreportedLastLap)
+        let completedSet = built.set
+        let adjustedIntervals = buildAdjustedIntervals(completedSet: completedSet, rawLaps: built.laps)
 
         completedSets.append(completedSet)
         recomputeBestPace()
 
-        lastSetRawLaps = laps
-        pendingLapsInCurrentSet = lapsForNextSet
+        lastSetRawLaps = built.laps
+        pendingLapsInCurrentSet = built.lapsForNextSet
         countdownSetStartElapsed = nil
         pendingSetEnd = nil
-        if let countdownGo, countdownGo == pendingCountdownGoElapsed {
+        if let countdownGo = built.countdownGo, countdownGo == pendingCountdownGoElapsed {
             pendingCountdownGoElapsed = nil
         }
 
-        if let nextSetGo = pendingCountdownGoElapsed, nextSetGo > appleStart + 2.0 {
+        if let nextSetGo = pendingCountdownGoElapsed, nextSetGo > completedSet.appleStartElapsed + 2.0 {
             countdownSetStartElapsed = nextSetGo
             phase = .swimming(lapsInCurrentSet: pendingLapsInCurrentSet.count, setStartElapsed: nextSetGo)
         } else if let firstLapOfNextSet = pendingLapsInCurrentSet.first {

@@ -15,17 +15,17 @@ struct SwimMetricsView: View {
                 elapsedRow
 
                 switch store.engine.phase {
-                case .waitingForLastLap:
-                    restingRows(lastSet: nil)
+                case let .waitingForLastLap(estimatedSet):
+                    restingRows(lastSet: estimatedSet, isEstimate: true)
                 case let .resting(lastSet):
-                    restingRows(lastSet: lastSet)
+                    restingRows(lastSet: lastSet, isEstimate: false)
                 case .ready, .swimming:
                     activeSwimRows
                 }
             }
 
-            if case let .resting(lastSet) = store.engine.phase, lastSet.usedFallbackEndTime {
-                Text("Tap not detected")
+            if case let .resting(lastSet) = store.engine.phase, let warning = endWarning(for: lastSet) {
+                Text(warning)
                     .font(.system(size: 13, weight: .semibold, design: .rounded))
                     .foregroundStyle(SwimPalette.warningAmber)
                     .frame(maxWidth: .infinity, alignment: .center)
@@ -104,26 +104,33 @@ struct SwimMetricsView: View {
         }
     }
 
-    private func restingRows(lastSet: CompletedSwimSet?) -> some View {
+    private func endWarning(for set: CompletedSwimSet) -> String? {
+        switch set.endResolution {
+        case .sideButtonMatchedTap: nil
+        case .sideButtonFallback: "Wall touch not found"
+        case .appleFallback: "Apple's set time"
+        }
+    }
+
+    private func restingRows(lastSet: CompletedSwimSet, isEstimate: Bool) -> some View {
         VStack(alignment: .leading, spacing: 0) {
-            if let lastSet {
-                HStack(alignment: .firstTextBaseline, spacing: 3) {
-                    Text(SwimFormatting.formatPace(lastSet.pacePer100))
-                        .font(.system(size: 40, weight: .semibold, design: .rounded))
-                        .monospacedDigit()
-                        .foregroundStyle(.white)
-                    Text("/\(lastSet.poolUnit.paceUnitLabel.uppercased())")
-                        .font(.system(size: 19, weight: .semibold, design: .rounded))
-                        .foregroundStyle(.white.opacity(0.85))
+            HStack(alignment: .firstTextBaseline, spacing: 3) {
+                Text(SwimFormatting.formatPace(lastSet.pacePer100))
+                    .font(.system(size: 40, weight: .semibold, design: .rounded))
+                    .monospacedDigit()
+                    .foregroundStyle(.white.opacity(isEstimate ? 0.55 : 1))
+                Text("/\(lastSet.poolUnit.paceUnitLabel.uppercased())")
+                    .font(.system(size: 19, weight: .semibold, design: .rounded))
+                    .foregroundStyle(.white.opacity(isEstimate ? 0.45 : 0.85))
+                if isEstimate, !isLuminanceReduced {
+                    ProgressView()
+                        .tint(SwimPalette.poolCyan)
+                        .controlSize(.mini)
+                        .accessibilityLabel("Estimate, waiting for the set's last lap")
                 }
-                .lineLimit(1)
-                .minimumScaleFactor(0.7)
-            } else {
-                ProgressView()
-                    .tint(SwimPalette.poolCyan)
-                    .frame(height: 48, alignment: .leading)
-                    .accessibilityLabel("Waiting for the set's last lap")
             }
+            .lineLimit(1)
+            .minimumScaleFactor(0.7)
 
             HStack(alignment: .firstTextBaseline, spacing: 4) {
                 Text(SwimFormatting.formatPace(store.engine.bestPacePer100))
@@ -137,7 +144,7 @@ struct SwimMetricsView: View {
             .lineLimit(1)
             .minimumScaleFactor(0.75)
 
-            if let lastSet {
+            if !isEstimate {
                 Text(SwimFormatting.formatSignedDelta(lastSet.correction))
                     .font(.system(size: 14, weight: .semibold, design: .rounded))
                     .monospacedDigit()

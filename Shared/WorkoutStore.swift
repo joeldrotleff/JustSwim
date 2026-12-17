@@ -19,7 +19,7 @@ final class WorkoutStore {
     private let device: WorkoutDevice
     private let settingsStorage = SettingsStorage()
     private let clock = WorkoutClock()
-    private var finishDetector = SetFinishDetector()
+    private let wallTouchFinder = WallTouchFinder()
     private var activeWorkoutID = UUID()
     private var workoutStartDate: Date?
     private var activeCalories: Double = 0
@@ -113,13 +113,12 @@ final class WorkoutStore {
         lastEndedWorkout = nil
         activeWorkoutID = workoutID
         engine = SetTimingEngine(settings: settings)
-        finishDetector = SetFinishDetector()
         heartRateTracker = Self.defaultHeartRateTracker(settings: settings)
         recentSamplesPreview = []
         recordedSampleCount = 0
         activeCalories = 0
         elapsed = startElapsed
-        clock.set(startElapsed)
+        clock.set(startElapsed, isRunning: !startsPaused)
         workoutStartDate = startDate
         isPaused = startsPaused
         isWorkoutActive = true
@@ -141,6 +140,7 @@ final class WorkoutStore {
         guard isWorkoutActive else { return }
         elapsed = currentElapsed
         isPaused.toggle()
+        clock.set(elapsed, isRunning: !isPaused)
         if isPaused {
             device.pause()
         } else {
@@ -185,8 +185,6 @@ final class WorkoutStore {
             pool: settings.pool,
             sets: engine.completedSets,
             rawEvents: engine.rawEvents,
-            wallTapCandidates: engine.wallTapCandidates,
-            setFinishDetections: engine.setFinishDetections,
             accelerometerSamples: recentSamplesPreview,
             recordedSampleCount: recordedSampleCount,
             heartRateZones: heartRateTracker.zones,
@@ -239,7 +237,7 @@ final class WorkoutStore {
         guard isWorkoutActive else { return }
 
         if event.kind == .pauseOrResumeRequest {
-            handleSideButtonsSetEnd()
+            handleSetEndPress(at: event.startElapsed)
             return
         }
 
@@ -248,9 +246,10 @@ final class WorkoutStore {
         }
     }
 
-    private func handleSideButtonsSetEnd() {
+    private func handleSetEndPress(at pressElapsed: TimeInterval) {
         guard !isPaused else { return }
-        if let result = engine.recordExplicitSetEnd(at: currentElapsed) {
+        let wallTouch = wallTouchFinder.strongestTouch(before: pressElapsed, in: recentSamplesPreview)
+        if let result = engine.recordSetEndPress(at: pressElapsed, wallTouch: wallTouch) {
             handleFinishedSet(result)
         } else {
             device.play(.click)
@@ -287,20 +286,6 @@ final class WorkoutStore {
         recentSamplesPreview.append(sample)
         if recentSamplesPreview.count > 250 {
             recentSamplesPreview.removeFirst(recentSamplesPreview.count - 250)
-        }
-
-        guard !isPaused else { return }
-
-        let detected = finishDetector.process(sample)
-        if let spike = detected.spike {
-            engine.recordSpike(spike)
-        }
-        guard let finish = detected.finish else { return }
-        let phaseBeforeFinish = engine.phase
-        if let result = engine.recordSetFinish(finish) {
-            handleFinishedSet(result)
-        } else if engine.phase != phaseBeforeFinish {
-            device.play(.click)
         }
     }
 

@@ -3,17 +3,17 @@ import Observation
 import SwimCore
 
 enum SwimScenario: String, CaseIterable, Identifiable {
-    case tapThenSideButtons
-    case fourLapsHandsFree
-    case tapNotDetected
+    case touchThenSideButtons
+    case sideButtonsWithoutTouch
+    case noButtonPress
 
     var id: String { rawValue }
 
     var title: String {
         switch self {
-        case .tapThenSideButtons: "2 laps · wall tap, then side buttons"
-        case .fourLapsHandsFree: "4 laps · hands-free wall tap"
-        case .tapNotDetected: "2 laps · tap not detected"
+        case .touchThenSideButtons: "2 laps · wall touch, then side buttons"
+        case .sideButtonsWithoutTouch: "4 laps · side buttons, no wall touch"
+        case .noButtonPress: "2 laps · no button press"
         }
     }
 }
@@ -66,10 +66,10 @@ final class SwimSimulator {
         let appleEnd = swimmerEnd + appleEndOffset
         if appleEndOffset <= 0 {
             appleEndsSet(at: appleEnd)
-            tapWall()
+            touchWallThenPressSideButtons()
             return
         }
-        tapWall()
+        touchWallThenPressSideButtons()
         isWaitingForAppleToEndSet = true
         Task {
             try? await Task.sleep(for: .seconds(appleEndOffset))
@@ -100,8 +100,10 @@ final class SwimSimulator {
         runningScenario = nil
     }
 
-    private func tapWall() {
-        watch.sendAccelerometerSamples(SetFinishDetector.syntheticWallFinishSamples(at: now, peakAcceleration: 4.6))
+    private func touchWallThenPressSideButtons() {
+        watch.sendAccelerometerSamples(WallTouchFinder.syntheticTouchSamples(at: now, peakAcceleration: 4.6))
+        watch.jumpClock(by: 1.0)
+        pressSideButtons()
     }
 
     private func pressSideButtons() {
@@ -123,29 +125,26 @@ final class SwimSimulator {
         }
 
         switch scenario {
-        case .tapThenSideButtons:
+        case .touchThenSideButtons:
             skipToCountdown()
             try await wait(3.2)
             pushOff()
             try await swimLaps(2)
-            tapWall()
-            try await wait(1)
-            watch.jumpClock(by: 1.2)
-            pressSideButtons()
+            touchWallThenPressSideButtons()
             try await wait(1.8)
             watch.jumpClock(by: 2.4)
             appleEndsSet(at: now)
 
-        case .fourLapsHandsFree:
+        case .sideButtonsWithoutTouch:
             jumpToNextMark()
             pushOff()
             try await swimLaps(4)
-            tapWall()
+            pressSideButtons()
             try await wait(2)
             watch.jumpClock(by: 3)
             appleEndsSet(at: now)
 
-        case .tapNotDetected:
+        case .noButtonPress:
             jumpToNextMark()
             pushOff()
             try await swimLaps(2)

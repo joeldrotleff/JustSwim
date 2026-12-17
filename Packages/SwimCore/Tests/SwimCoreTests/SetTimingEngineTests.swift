@@ -59,69 +59,81 @@ struct SetTimingEngineTests {
         #expect(SwimFormatting.formatPaceWithUnit(pace, unit: .meters) == "1:50/100m")
     }
 
-    @Test("A wall finish waits for Apple's last lap, then shows the finished set")
-    func wallFinishWaitsForLastLapThenRests() throws {
+    @Test("A button press ends the set at the wall touch and shows an estimate until Apple's last lap")
+    func buttonPressShowsEstimateThenFinalSet() {
         var engine = SetTimingEngine(pool: pool)
         engine.recordCountdownGo(at: 0.0)
         engine.handleRawEvent(lap(start: 2.0, end: 27.0))
 
-        engine.recordSetFinish(finish(at: 55.0))
-        #expect(engine.phase == .waitingForLastLap(setEndElapsed: 55.0, lapsInCurrentSet: 1))
+        engine.recordSetEndPress(at: 56.5, wallTouch: touch(at: 55.0))
+
+        guard case let .waitingForLastLap(estimate) = engine.phase else {
+            Issue.record("Expected an estimate while waiting for the last lap")
+            return
+        }
+        #expect(estimate.lapCount == 2)
+        #expect(estimate.adjustedEndElapsed == 55.0)
+        #expect(estimate.pacePer100 == 110.0)
 
         let set = engine.handleRawEvent(lap(start: 27.0, end: 56.0))?.completedSet
 
         #expect(set?.lapCount == 2)
         #expect(set?.adjustedStartElapsed == 0.0)
         #expect(set?.adjustedEndElapsed == 55.0)
+        #expect(set?.explicitEndSignalElapsed == 56.5)
+        #expect(set?.wallTapElapsed == 55.0)
         #expect(set?.startResolution == .actionButtonCountdown)
-        #expect(set?.endResolution == .wallTap)
+        #expect(set?.endResolution == .sideButtonMatchedTap)
         #expect(set?.correction == 1.0)
-        #expect(try engine.phase == .resting(lastSet: #require(set)))
+        #expect(engine.phase == .resting(lastSet: set!))
     }
 
-    @Test("Stops waiting for Apple's last lap after 20 seconds")
-    func stopsWaitingForLastLapAfter20Seconds() {
+    @Test("A button press with no wall touch ends the set at the press")
+    func buttonPressWithoutTouchUsesPressTime() {
+        var engine = SetTimingEngine(pool: pool)
+        engine.handleRawEvent(lap(start: 1.5, end: 28.0))
+
+        engine.recordSetEndPress(at: 55.4, wallTouch: nil)
+        let set = engine.handleRawEvent(lap(start: 28.0, end: 57.0))?.completedSet
+
+        #expect(set?.adjustedEndElapsed == 55.4)
+        #expect(set?.endResolution == .sideButtonFallback)
+        #expect(set?.usedFallbackEndTime == true)
+    }
+
+    @Test("After 20 seconds without Apple's last lap, the estimate becomes the set")
+    func estimateBecomesSetAfter20Seconds() {
         var engine = SetTimingEngine(pool: pool)
         engine.recordCountdownGo(at: 0.0)
         engine.handleRawEvent(lap(start: 2.0, end: 27.0))
-        engine.recordSetFinish(finish(at: 55.0))
+        engine.recordSetEndPress(at: 56.5, wallTouch: touch(at: 55.0))
 
         #expect(engine.advanceClock(to: 74.9) == nil)
         let set = engine.advanceClock(to: 75.0)?.completedSet
 
-        #expect(set?.lapCount == 1)
+        #expect(set?.lapCount == 2)
         #expect(set?.adjustedEndElapsed == 55.0)
     }
 
-    @Test("A lap that ends long after the wall finish starts the next set")
-    func lapLongAfterWallFinishStartsNextSet() {
+    @Test("A lap that ends long after the set end starts the next set")
+    func lapLongAfterSetEndStartsNextSet() {
         var engine = SetTimingEngine(pool: pool)
         engine.recordCountdownGo(at: 0.0)
         engine.handleRawEvent(lap(start: 2.0, end: 27.0))
-        engine.recordSetFinish(finish(at: 55.0))
+        engine.recordSetEndPress(at: 56.5, wallTouch: touch(at: 55.0))
 
         let set = engine.handleRawEvent(lap(start: 70.0, end: 95.0))?.completedSet
 
-        #expect(set?.lapCount == 1)
+        #expect(set?.lapCount == 2)
         #expect(engine.phase == .swimming(lapsInCurrentSet: 1, setStartElapsed: 70.0))
     }
 
-    @Test("A wall finish soon after the countdown start is ignored")
-    func wallFinishRightAfterCountdownIsIgnored() {
-        var engine = SetTimingEngine(pool: pool)
-        engine.recordCountdownGo(at: 40.0)
-
-        engine.recordSetFinish(finish(at: 45.0))
-
-        #expect(engine.phase == .swimming(lapsInCurrentSet: 0, setStartElapsed: 40.0))
-    }
-
-    @Test("Apple's late set end for a set already ended at the wall is ignored")
+    @Test("Apple's late set end for a set already ended with the buttons is ignored")
     func lateAppleSetEndForFinishedSetIsIgnored() {
         var engine = SetTimingEngine(pool: pool)
         engine.recordCountdownGo(at: 0.0)
         engine.handleRawEvent(lap(start: 2.0, end: 27.0))
-        engine.recordSetFinish(finish(at: 55.0))
+        engine.recordSetEndPress(at: 56.5, wallTouch: touch(at: 55.0))
         engine.handleRawEvent(lap(start: 27.0, end: 56.0))
 
         let lateAppleSetEnd = engine.handleRawEvent(segment(start: 2.0, end: 56.0, reportedAt: 140.0))
@@ -130,7 +142,7 @@ struct SetTimingEngineTests {
         #expect(engine.completedSets.count == 1)
     }
 
-    @Test("Without a wall finish, Apple's set end closes the set and the next set's lap is kept")
+    @Test("Without a button press, Apple's set end closes the set and the next set's lap is kept")
     func appleSetEndClosesSetAndKeepsNextSetsLap() {
         var engine = SetTimingEngine(pool: pool)
         engine.handleRawEvent(lap(start: 62.0, end: 89.0))
@@ -147,69 +159,27 @@ struct SetTimingEngineTests {
         #expect(engine.phase == .swimming(lapsInCurrentSet: 1, setStartElapsed: 190.0))
     }
 
-    @Test("Side buttons with no wall finish end the set at the button press")
-    func sideButtonsWithoutWallFinishUseButtonTime() {
-        var engine = SetTimingEngine(pool: pool)
-        engine.handleRawEvent(lap(start: 1.5, end: 28.0))
-
-        engine.recordExplicitSetEnd(at: 55.4)
-        let set = engine.handleRawEvent(lap(start: 28.0, end: 57.0))?.completedSet
-
-        #expect(set?.adjustedEndElapsed == 55.4)
-        #expect(set?.explicitEndSignalElapsed == 55.4)
-        #expect(set?.endResolution == .sideButtonFallback)
-        #expect(set?.usedFallbackEndTime == true)
-    }
-
-    @Test("Side buttons pressed after a wall finish keep the wall touch time")
-    func sideButtonsAfterWallFinishKeepWallTime() {
-        var engine = SetTimingEngine(pool: pool)
-        engine.handleRawEvent(lap(start: 2.0, end: 27.0))
-        engine.recordSetFinish(finish(at: 55.0))
-
-        engine.recordExplicitSetEnd(at: 56.4)
-        let set = engine.handleRawEvent(lap(start: 27.0, end: 56.0))?.completedSet
-
-        #expect(set?.adjustedEndElapsed == 55.0)
-        #expect(set?.explicitEndSignalElapsed == 56.4)
-        #expect(set?.endResolution == .sideButtonMatchedTap)
-    }
-
-    @Test("A wall finish found after the side buttons moves the set end to the wall touch")
-    func wallFinishAfterSideButtonsMovesEndToWallTouch() {
-        var engine = SetTimingEngine(pool: pool)
-        engine.handleRawEvent(lap(start: 2.0, end: 27.0))
-        engine.recordExplicitSetEnd(at: 56.4)
-
-        engine.recordSetFinish(finish(at: 55.0))
-        let set = engine.handleRawEvent(lap(start: 27.0, end: 56.0))?.completedSet
-
-        #expect(set?.adjustedEndElapsed == 55.0)
-        #expect(set?.wallTapElapsed == 55.0)
-        #expect(set?.endResolution == .sideButtonMatchedTap)
-    }
-
-    @Test("A wall finish just after Apple ended the set moves the set end to the wall touch")
-    func wallFinishJustAfterAppleSetEndCorrectsEnd() {
+    @Test("A button press just after Apple ended the set moves the set end to the wall touch")
+    func buttonPressJustAfterAppleSetEndCorrectsEnd() {
         var engine = SetTimingEngine(pool: pool)
         engine.handleRawEvent(lap(start: 60.0, end: 88.0))
         let closed = engine.handleRawEvent(segment(start: 60.0, end: 88.0, reportedAt: 88.0))
         #expect(closed?.completedSet.endResolution == .appleFallback)
 
-        let corrected = engine.recordSetFinish(finish(at: 91.0))
+        let corrected = engine.recordSetEndPress(at: 92.0, wallTouch: touch(at: 91.0))
 
         #expect(corrected?.completedSet.adjustedEndElapsed == 91.0)
-        #expect(corrected?.completedSet.endResolution == .wallTap)
+        #expect(corrected?.completedSet.endResolution == .sideButtonMatchedTap)
         #expect(corrected?.adjustedIntervals.last?.endElapsed == 91.0)
         #expect(engine.lastCompletedSet?.adjustedEndElapsed == 91.0)
     }
 
-    @Test("A wall finish more than 6 seconds after Apple's set end is ignored")
-    func wallFinishLongAfterAppleSetEndIsIgnored() {
+    @Test("A button press more than 6 seconds after Apple's set end is ignored")
+    func buttonPressLongAfterAppleSetEndIsIgnored() {
         var engine = SetTimingEngine(pool: pool)
         engine.handleRawEvent(segment(start: 60.0, end: 88.0, reportedAt: 88.0))
 
-        let corrected = engine.recordSetFinish(finish(at: 94.5))
+        let corrected = engine.recordSetEndPress(at: 94.5, wallTouch: touch(at: 93.0))
 
         #expect(corrected == nil)
         #expect(engine.lastCompletedSet?.adjustedEndElapsed == 88.0)
@@ -219,7 +189,7 @@ struct SetTimingEngineTests {
     func handlesZeroDurationHealthKitLaps() {
         var engine = SetTimingEngine(pool: pool)
         engine.handleRawEvent(lap(start: 28.0, end: 28.0))
-        engine.recordSetFinish(finish(at: 55.0))
+        engine.recordSetEndPress(at: 56.0, wallTouch: touch(at: 55.0))
 
         let result = engine.handleRawEvent(lap(start: 56.0, end: 56.0))
 
@@ -239,13 +209,13 @@ struct SetTimingEngineTests {
 
         engine.recordCountdownGo(at: 0.0)
         engine.handleRawEvent(lap(start: 1.0, end: 30.0))
-        engine.recordSetFinish(finish(at: 55.0))
+        engine.recordSetEndPress(at: 56.0, wallTouch: touch(at: 55.0))
         engine.handleRawEvent(lap(start: 30.0, end: 56.0))
         #expect(engine.bestPacePer100 == 110.0)
 
         engine.recordCountdownGo(at: 75.0)
         engine.handleRawEvent(lap(start: 76.0, end: 100.0))
-        engine.recordSetFinish(finish(at: 125.0))
+        engine.recordSetEndPress(at: 126.0, wallTouch: touch(at: 125.0))
         engine.handleRawEvent(lap(start: 100.0, end: 126.0))
         #expect(engine.bestPacePer100 == 100.0)
         #expect(engine.completedSets.count == 2)
@@ -259,15 +229,7 @@ struct SetTimingEngineTests {
         RawSwimEvent(kind: .segment, startElapsed: start, endElapsed: end, recordedAtElapsed: reportedAt, strokeStyle: .freestyle)
     }
 
-    private func finish(at spikeElapsed: TimeInterval) -> SetFinishDetection {
-        SetFinishDetection(
-            spikeElapsed: spikeElapsed,
-            peakAcceleration: 4.0,
-            stillnessStartElapsed: spikeElapsed + 0.3,
-            detectedAtElapsed: spikeElapsed + 4.3,
-            stillnessMotion: 0.05,
-            spikeThreshold: 2.5,
-            stillnessMotionLimit: 0.13
-        )
+    private func touch(at elapsed: TimeInterval) -> WallTapCandidate {
+        WallTapCandidate(elapsed: elapsed, peakAcceleration: 4.0, thresholdUsed: 2.5, accepted: true, source: .accelerometer)
     }
 }

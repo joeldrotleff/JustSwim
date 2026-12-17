@@ -41,17 +41,21 @@ protocol WorkoutDevice: AnyObject {
 
 final nonisolated class WorkoutClock: @unchecked Sendable {
     private let lock = NSLock()
+    private let maximumTimeSinceUpdate: TimeInterval = 0.25
     private var value: TimeInterval = 0
+    private var updatedAt: Date?
 
-    func set(_ newValue: TimeInterval) {
+    func set(_ newValue: TimeInterval, isRunning: Bool = true) {
         lock.lock()
         value = newValue
+        updatedAt = isRunning ? Date() : nil
         lock.unlock()
     }
 
     func get() -> TimeInterval {
         lock.lock()
         defer { lock.unlock() }
-        return value
+        guard let updatedAt else { return value }
+        return value + min(max(0, Date().timeIntervalSince(updatedAt)), maximumTimeSinceUpdate)
     }
 }

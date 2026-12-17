@@ -4,42 +4,48 @@ import Testing
 
 @Suite("Recorded swims")
 struct RecordedSwimTests {
-    @Test("Dec 16 pool swim: finds every wall finish and no turns")
+    @Test("Dec 16 pool swim: a button press 1.5 s after each wall touch finds that touch")
     func december16PoolSwim() throws {
-        let engine = try replay(recording: "2026-12-16-pool-swim")
+        let wallTouches: [TimeInterval] = [87.3, 227.4, 397.1, 564.0, 752.5, 853.7]
+        let replay = try replay(recording: "2026-12-16-pool-swim", buttonPresses: wallTouches.map { $0 + 1.5 })
 
-        #expect(engine.completedSets.map(\.lapCount) == [2, 4, 4, 4, 1, 4, 2])
-        #expect(engine.completedSets.map(\.endResolution) == [
-            .wallTap, .wallTap, .wallTap, .wallTap, .appleFallback, .wallTap, .wallTap,
+        let sets = replay.engine.completedSets
+        #expect(sets.map(\.lapCount) == [2, 4, 4, 4, 1, 4, 2])
+        #expect(sets.map(\.endResolution) == [
+            .sideButtonMatchedTap, .sideButtonMatchedTap, .sideButtonMatchedTap, .sideButtonMatchedTap,
+            .appleFallback, .sideButtonMatchedTap, .sideButtonMatchedTap,
         ])
-        #expect(engine.completedSets.compactMap(\.wallTapElapsed).map { ($0 * 10).rounded() / 10 } == [
-            87.3, 227.4, 397.1, 564.0, 752.5, 853.7,
+        #expect(sets.compactMap(\.wallTapElapsed).map { ($0 * 10).rounded() / 10 } == [
+            87.3, 227.4, 397.4, 564.0, 752.5, 853.7,
         ])
+        #expect(replay.estimatedLapCounts == [2, 4, 4, 4, 4, 2])
     }
 
-    private func replay(recording name: String) throws -> SetTimingEngine {
-        let samples = try loadSamples(name: name)
-        let appleEvents = try loadAppleEvents(name: name)
+    private struct Replay {
+        let engine: SetTimingEngine
+        let estimatedLapCounts: [Int]
+    }
 
+    private func replay(recording name: String, buttonPresses: [TimeInterval]) throws -> Replay {
         enum Input {
             case sample(AccelerometerSample)
             case appleEvent(RawSwimEvent)
+            case buttonPress(TimeInterval)
         }
-        let inputs = (samples.map { ($0.elapsed, Input.sample($0)) } + appleEvents.map { ($0.recordedAtElapsed, Input.appleEvent($0)) })
+        let inputs = try (loadSamples(name: name).map { ($0.elapsed, Input.sample($0)) }
+            + loadAppleEvents(name: name).map { ($0.recordedAtElapsed, Input.appleEvent($0)) }
+            + buttonPresses.map { ($0, Input.buttonPress($0)) })
             .sorted { $0.0 < $1.0 }
 
         var engine = SetTimingEngine(pool: PoolConfiguration(length: 25, unit: .yards))
-        var detector = SetFinishDetector()
+        let finder = WallTouchFinder()
+        var recentSamples: [AccelerometerSample] = []
+        var estimatedLapCounts: [Int] = []
         for (_, input) in inputs {
             switch input {
             case let .sample(sample):
-                let output = detector.process(sample)
-                if let spike = output.spike {
-                    engine.recordSpike(spike)
-                }
-                if let finish = output.finish {
-                    engine.recordSetFinish(finish)
-                }
+                recentSamples.append(sample)
+                recentSamples.removeAll { $0.elapsed < sample.elapsed - 5 }
                 engine.advanceClock(to: sample.elapsed)
             case let .appleEvent(event):
                 if event.metadataSummary["intent"] == "actionButtonCountdownGo" {
@@ -47,10 +53,15 @@ struct RecordedSwimTests {
                 } else {
                     engine.handleRawEvent(event)
                 }
+            case let .buttonPress(elapsed):
+                engine.recordSetEndPress(at: elapsed, wallTouch: finder.strongestTouch(before: elapsed, in: recentSamples))
+                if case let .waitingForLastLap(estimatedSet) = engine.phase {
+                    estimatedLapCounts.append(estimatedSet.lapCount)
+                }
             }
         }
         engine.finalizeOpenSetIfNeeded(at: inputs.last?.0 ?? 0)
-        return engine
+        return Replay(engine: engine, estimatedLapCounts: estimatedLapCounts)
     }
 
     private func loadSamples(name: String) throws -> [AccelerometerSample] {
