@@ -238,8 +238,22 @@ final class WorkoutStore {
     private func handleAppleEvent(_ event: RawSwimEvent) {
         guard isWorkoutActive else { return }
 
+        if event.kind == .pauseOrResumeRequest {
+            handleSideButtonsSetEnd()
+            return
+        }
+
         if let result = engine.handleRawEvent(event) {
             handleFinishedSet(result)
+        }
+    }
+
+    private func handleSideButtonsSetEnd() {
+        guard !isPaused else { return }
+        if let result = engine.recordExplicitSetEnd(at: currentElapsed) {
+            handleFinishedSet(result)
+        } else {
+            device.play(.click)
         }
     }
 
