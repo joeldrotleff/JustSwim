@@ -88,15 +88,15 @@ struct SetTimingEngineTests {
         #expect(engine.phase == .resting(lastSet: set!))
     }
 
-    @Test("A button press with no wall touch ends the set at the press")
-    func buttonPressWithoutTouchUsesPressTime() {
+    @Test("A button press with no wall touch ends the set 1 second before the press")
+    func buttonPressWithoutTouchEndsOneSecondBeforePress() {
         var engine = SetTimingEngine(pool: pool)
         engine.handleRawEvent(lap(start: 1.5, end: 28.0))
 
         engine.recordSetEndPress(at: 55.4, wallTouch: nil)
         let set = engine.handleRawEvent(lap(start: 28.0, end: 57.0))?.completedSet
 
-        #expect(set?.adjustedEndElapsed == 55.4)
+        #expect(set?.adjustedEndElapsed == 54.4)
         #expect(set?.endResolution == .sideButtonFallback)
         #expect(set?.usedFallbackEndTime == true)
     }

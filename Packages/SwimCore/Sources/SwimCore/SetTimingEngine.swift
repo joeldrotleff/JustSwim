@@ -43,10 +43,7 @@ public struct SetTimingEngine: Sendable {
     private struct SetEnd: Sendable {
         let buttonPressElapsed: TimeInterval
         let wallTouch: WallTapCandidate?
-
-        var elapsed: TimeInterval {
-            wallTouch?.elapsed ?? buttonPressElapsed
-        }
+        let elapsed: TimeInterval
     }
 
     private struct BuiltSet {
@@ -61,6 +58,7 @@ public struct SetTimingEngine: Sendable {
     public var countdownMatchWindowBeforeAppleStart: TimeInterval
     public var lastLapMatchWindow: TimeInterval
     public var lastLapWaitSeconds: TimeInterval
+    public var setEndBeforePressWithoutTouch: TimeInterval
 
     public private(set) var phase: SwimSetPhase = .ready
     public private(set) var completedSets: [CompletedSwimSet] = []
@@ -80,13 +78,15 @@ public struct SetTimingEngine: Sendable {
         lateSetEndWindow: TimeInterval = 6.0,
         countdownMatchWindowBeforeAppleStart: TimeInterval = 30.0,
         lastLapMatchWindow: TimeInterval = 8.0,
-        lastLapWaitSeconds: TimeInterval = 20.0
+        lastLapWaitSeconds: TimeInterval = 20.0,
+        setEndBeforePressWithoutTouch: TimeInterval = 1.0
     ) {
         self.pool = pool
         self.lateSetEndWindow = lateSetEndWindow
         self.countdownMatchWindowBeforeAppleStart = countdownMatchWindowBeforeAppleStart
         self.lastLapMatchWindow = lastLapMatchWindow
         self.lastLapWaitSeconds = lastLapWaitSeconds
+        self.setEndBeforePressWithoutTouch = setEndBeforePressWithoutTouch
     }
 
     public init(settings: SwimSettings) {
@@ -146,7 +146,11 @@ public struct SetTimingEngine: Sendable {
                 metadataSummary: metadata
             )
         )
-        let setEnd = SetEnd(buttonPressElapsed: pressElapsed, wallTouch: wallTouch)
+        let setEnd = SetEnd(
+            buttonPressElapsed: pressElapsed,
+            wallTouch: wallTouch,
+            elapsed: wallTouch?.elapsed ?? pressElapsed - setEndBeforePressWithoutTouch
+        )
 
         switch phase {
         case .swimming:
