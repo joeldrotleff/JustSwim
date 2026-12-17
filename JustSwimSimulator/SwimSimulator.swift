@@ -3,7 +3,6 @@ import Observation
 import SwimCore
 
 enum SwimScenario: String, CaseIterable, Identifiable {
-    case tapThenSideButtons
     case fourLapsHandsFree
     case tapNotDetected
 
@@ -11,7 +10,6 @@ enum SwimScenario: String, CaseIterable, Identifiable {
 
     var title: String {
         switch self {
-        case .tapThenSideButtons: "2 laps · wall tap, then side buttons"
         case .fourLapsHandsFree: "4 laps · hands-free wall tap"
         case .tapNotDetected: "2 laps · tap not detected"
         }
@@ -104,10 +102,6 @@ final class SwimSimulator {
         watch.sendAccelerometerSamples(SetFinishDetector.syntheticWallFinishSamples(at: now, peakAcceleration: 4.6))
     }
 
-    private func pressSideButtons() {
-        watch.sendAppleEvent(.pauseOrResumeRequest, start: now, end: now)
-    }
-
     private func appleEndsSet(at end: TimeInterval) {
         guard store.isWorkoutActive else { return }
         let start = appleSetStart ?? max(0, end - lapSeconds)
@@ -123,19 +117,6 @@ final class SwimSimulator {
         }
 
         switch scenario {
-        case .tapThenSideButtons:
-            skipToCountdown()
-            try await wait(3.2)
-            pushOff()
-            try await swimLaps(2)
-            tapWall()
-            try await wait(1)
-            watch.jumpClock(by: 1.2)
-            pressSideButtons()
-            try await wait(1.8)
-            watch.jumpClock(by: 2.4)
-            appleEndsSet(at: now)
-
         case .fourLapsHandsFree:
             jumpToNextMark()
             pushOff()

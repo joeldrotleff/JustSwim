@@ -147,48 +147,6 @@ struct SetTimingEngineTests {
         #expect(engine.phase == .swimming(lapsInCurrentSet: 1, setStartElapsed: 190.0))
     }
 
-    @Test("Side buttons with no wall finish end the set at the button press")
-    func sideButtonsWithoutWallFinishUseButtonTime() {
-        var engine = SetTimingEngine(pool: pool)
-        engine.handleRawEvent(lap(start: 1.5, end: 28.0))
-
-        engine.recordExplicitSetEnd(at: 55.4)
-        let set = engine.handleRawEvent(lap(start: 28.0, end: 57.0))?.completedSet
-
-        #expect(set?.adjustedEndElapsed == 55.4)
-        #expect(set?.explicitEndSignalElapsed == 55.4)
-        #expect(set?.endResolution == .sideButtonFallback)
-        #expect(set?.usedFallbackEndTime == true)
-    }
-
-    @Test("Side buttons pressed after a wall finish keep the wall touch time")
-    func sideButtonsAfterWallFinishKeepWallTime() {
-        var engine = SetTimingEngine(pool: pool)
-        engine.handleRawEvent(lap(start: 2.0, end: 27.0))
-        engine.recordSetFinish(finish(at: 55.0))
-
-        engine.recordExplicitSetEnd(at: 56.4)
-        let set = engine.handleRawEvent(lap(start: 27.0, end: 56.0))?.completedSet
-
-        #expect(set?.adjustedEndElapsed == 55.0)
-        #expect(set?.explicitEndSignalElapsed == 56.4)
-        #expect(set?.endResolution == .sideButtonMatchedTap)
-    }
-
-    @Test("A wall finish found after the side buttons moves the set end to the wall touch")
-    func wallFinishAfterSideButtonsMovesEndToWallTouch() {
-        var engine = SetTimingEngine(pool: pool)
-        engine.handleRawEvent(lap(start: 2.0, end: 27.0))
-        engine.recordExplicitSetEnd(at: 56.4)
-
-        engine.recordSetFinish(finish(at: 55.0))
-        let set = engine.handleRawEvent(lap(start: 27.0, end: 56.0))?.completedSet
-
-        #expect(set?.adjustedEndElapsed == 55.0)
-        #expect(set?.wallTapElapsed == 55.0)
-        #expect(set?.endResolution == .sideButtonMatchedTap)
-    }
-
     @Test("A wall finish just after Apple ended the set moves the set end to the wall touch")
     func wallFinishJustAfterAppleSetEndCorrectsEnd() {
         var engine = SetTimingEngine(pool: pool)

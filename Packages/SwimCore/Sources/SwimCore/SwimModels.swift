@@ -167,15 +167,11 @@ public enum SetStartResolution: String, Codable, Sendable, Hashable {
 }
 
 public enum SetEndResolution: String, Codable, Sendable, Hashable {
-    case sideButtonMatchedTap
-    case sideButtonFallback
     case wallTap
     case appleFallback
 
     public var displayName: String {
         switch self {
-        case .sideButtonMatchedTap: "Side buttons -> nearest tap"
-        case .sideButtonFallback: "Side buttons (tap not detected)"
         case .wallTap: "Wall tap"
         case .appleFallback: "Apple fallback (tap not detected)"
         }
@@ -193,7 +189,6 @@ public struct CompletedSwimSet: Codable, Equatable, Sendable, Identifiable {
     public let adjustedStartElapsed: TimeInterval
     public let adjustedEndElapsed: TimeInterval
     public let startResolution: SetStartResolution
-    public let explicitEndSignalElapsed: TimeInterval?
     public let wallTapElapsed: TimeInterval?
     public let endResolution: SetEndResolution
     public let usedFallbackEndTime: Bool
@@ -210,7 +205,6 @@ public struct CompletedSwimSet: Codable, Equatable, Sendable, Identifiable {
         adjustedStartElapsed: TimeInterval,
         adjustedEndElapsed: TimeInterval,
         startResolution: SetStartResolution = .appleSnapped15s,
-        explicitEndSignalElapsed: TimeInterval? = nil,
         wallTapElapsed: TimeInterval?,
         endResolution: SetEndResolution? = nil,
         usedFallbackEndTime: Bool,
@@ -226,7 +220,6 @@ public struct CompletedSwimSet: Codable, Equatable, Sendable, Identifiable {
         self.adjustedStartElapsed = adjustedStartElapsed
         self.adjustedEndElapsed = adjustedEndElapsed
         self.startResolution = startResolution
-        self.explicitEndSignalElapsed = explicitEndSignalElapsed
         self.wallTapElapsed = wallTapElapsed
         self.endResolution = endResolution ?? (usedFallbackEndTime ? .appleFallback : .wallTap)
         self.usedFallbackEndTime = usedFallbackEndTime
