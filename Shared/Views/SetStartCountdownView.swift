@@ -9,7 +9,6 @@ struct SetStartCountdownView: View {
             TrafficLightsView(
                 litLight: countdown.litLight,
                 lightSize: proxy.size.height / 5.2,
-                axis: .vertical,
                 litLabel: countdown.label
             )
             .frame(maxWidth: .infinity, maxHeight: .infinity)

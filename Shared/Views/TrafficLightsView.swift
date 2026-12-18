@@ -2,17 +2,12 @@ import SwiftUI
 import SwimCore
 
 struct TrafficLightsView: View {
-    let litLight: IntervalCountdownState.LitLight
+    let litLight: TrafficLight
     let lightSize: CGFloat
-    var axis: Axis = .horizontal
-    var litLabel: String?
+    let litLabel: String
 
     var body: some View {
-        let layout = axis == .horizontal
-            ? AnyLayout(HStackLayout(spacing: lightSize * 0.45))
-            : AnyLayout(VStackLayout(spacing: lightSize * 0.18))
-
-        layout {
+        VStack(spacing: lightSize * 0.18) {
             light(.red, color: SwimPalette.heartRed)
             light(.yellow, color: SwimPalette.workoutYellow)
             light(.green, color: SwimPalette.workoutGreen)
@@ -21,7 +16,7 @@ struct TrafficLightsView: View {
         .background(Color.white.opacity(0.14), in: Capsule())
     }
 
-    private func light(_ light: IntervalCountdownState.LitLight, color: Color) -> some View {
+    private func light(_ light: TrafficLight, color: Color) -> some View {
         let isLit = light == litLight
         return Circle()
             .fill(isLit ? color : color.opacity(0.24))
@@ -29,7 +24,7 @@ struct TrafficLightsView: View {
             .shadow(color: isLit ? color.opacity(0.75) : .clear, radius: isLit ? lightSize * 0.36 : 0)
             .scaleEffect(isLit ? 1.12 : 1.0)
             .overlay {
-                if isLit, let litLabel {
+                if isLit {
                     Text(litLabel)
                         .font(.system(size: lightSize * 0.48, weight: .heavy, design: .rounded))
                         .foregroundStyle(.black)

@@ -93,8 +93,7 @@ final class HealthKitSwimController: NSObject {
         let configuration = HKWorkoutConfiguration()
         configuration.activityType = .swimming
         configuration.swimmingLocationType = .pool
-        let hkUnit: HKUnit = pool.unit == .yards ? .yard() : .meter()
-        let lapLengthQuantity = HKQuantity(unit: hkUnit, doubleValue: Double(pool.length))
+        let lapLengthQuantity = HKQuantity(unit: pool.unit.healthKitUnit, doubleValue: Double(pool.length))
         configuration.lapLength = lapLengthQuantity
 
         let newSession = try HKWorkoutSession(healthStore: healthStore, configuration: configuration)
@@ -177,7 +176,7 @@ final class HealthKitSwimController: NSObject {
         }
     }
 
-    func end() async -> Bool {
+    func end(averageSwimmingSpeed: HKQuantity?) async -> Bool {
         guard let session, let builder else { return false }
         let endDate = Date()
         if let pauseStart = activePauseStart {
@@ -185,6 +184,9 @@ final class HealthKitSwimController: NSObject {
             activePauseStart = nil
         }
         session.end()
+        if let averageSwimmingSpeed {
+            try? await builder.addMetadata([HKMetadataKeyAverageSpeed: averageSwimmingSpeed])
+        }
         do {
             try await builder.endCollection(at: endDate)
             _ = try await builder.finishWorkout()

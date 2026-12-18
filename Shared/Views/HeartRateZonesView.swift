@@ -7,11 +7,7 @@ struct HeartRateZonesView: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 0) {
-            HStack(alignment: .center) {
-                DuckBadge(size: 34)
-
-                Spacer()
-            }
+            WorkoutPageHeader(duckSize: 34)
 
             Spacer(minLength: 4)
 

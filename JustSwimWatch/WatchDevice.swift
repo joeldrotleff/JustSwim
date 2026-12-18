@@ -1,5 +1,6 @@
 import Foundation
 import SwimCore
+import SwimHealthKit
 import WatchKit
 
 final class WatchDevice: WorkoutDevice {
@@ -31,7 +32,6 @@ final class WatchDevice: WorkoutDevice {
         defaults.set(id.uuidString, forKey: activeWorkoutIDKey)
         clock.set(healthKit.liveElapsedTime(at: .now) ?? 0, isRunning: !recovered.isPaused)
         startRecordingSensors(workoutID: id, clock: clock)
-        StartPoolSwimIntent.donateActionButtonCountdown()
         return RecoveredWorkout(id: id, startDate: recovered.startDate, isPaused: recovered.isPaused)
     }
 
@@ -39,7 +39,6 @@ final class WatchDevice: WorkoutDevice {
         defaults.set(id.uuidString, forKey: activeWorkoutIDKey)
         startRecordingSensors(workoutID: id, clock: clock)
         let startDate = try await healthKit.startPoolSwim(pool: pool)
-        StartPoolSwimIntent.donateActionButtonCountdown()
         return startDate
     }
 
@@ -73,7 +72,7 @@ final class WatchDevice: WorkoutDevice {
 
     func endWorkout(saving record: WorkoutDebugRecord) async {
         defaults.removeObject(forKey: activeWorkoutIDKey)
-        _ = await healthKit.end()
+        _ = await healthKit.end(averageSwimmingSpeed: record.averageSwimmingSpeed)
         await sensorRecorder.finish()
         WorkoutRecordFiles.save(record)
     }

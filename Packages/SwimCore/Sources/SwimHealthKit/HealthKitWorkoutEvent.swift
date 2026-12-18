@@ -24,6 +24,25 @@ public extension AdjustedWorkoutInterval {
     }
 }
 
+public extension WorkoutDebugRecord {
+    var averageSwimmingSpeed: HKQuantity? {
+        guard totalDistance > 0, swimmingTime > 0 else { return nil }
+        return HKQuantity(
+            unit: pool.unit.healthKitUnit.unitDivided(by: .second()),
+            doubleValue: Double(totalDistance) / swimmingTime
+        )
+    }
+}
+
+public extension PoolUnit {
+    var healthKitUnit: HKUnit {
+        switch self {
+        case .yards: .yard()
+        case .meters: .meter()
+        }
+    }
+}
+
 public extension SwimStrokeStyle {
     var healthKitStrokeStyle: HKSwimmingStrokeStyle {
         switch self {

@@ -125,11 +125,11 @@ public struct WallTapCandidate: Codable, Equatable, Sendable, Identifiable {
 
 public enum SetStartResolution: String, Codable, Sendable, Hashable {
     case appleSnapped15s
-    case actionButtonCountdown
+    case countdown
 
     public var displayName: String {
         switch self {
-        case .actionButtonCountdown: "Action button countdown"
+        case .countdown: "3-2-1 countdown GO"
         case .appleSnapped15s: "Apple start + 15s clock"
         }
     }
@@ -138,12 +138,14 @@ public enum SetStartResolution: String, Codable, Sendable, Hashable {
 public enum SetEndResolution: String, Codable, Sendable, Hashable {
     case sideButtonMatchedTap
     case sideButtonFallback
+    case appleLastLap
     case appleFallback
 
     public var displayName: String {
         switch self {
         case .sideButtonMatchedTap: "Wall touch before the button press"
         case .sideButtonFallback: "Button press (no wall touch found)"
+        case .appleLastLap: "Apple's last lap, which ended before the button press (no wall touch found)"
         case .appleFallback: "Apple's set end (no button press)"
         }
     }
@@ -209,10 +211,6 @@ public struct CompletedSwimSet: Codable, Equatable, Sendable, Identifiable {
 
     public var adjustedDuration: TimeInterval {
         max(0, adjustedEndElapsed - adjustedStartElapsed)
-    }
-
-    public var correction: TimeInterval {
-        adjustedDuration - appleDuration
     }
 
     public var pacePer100: TimeInterval? {
@@ -326,5 +324,9 @@ public struct WorkoutDebugRecord: Codable, Equatable, Sendable, Identifiable {
 
     public var bestPacePer100: TimeInterval? {
         sets.compactMap(\.pacePer100).min()
+    }
+
+    public var swimmingTime: TimeInterval {
+        sets.reduce(0) { $0 + $1.adjustedDuration }
     }
 }

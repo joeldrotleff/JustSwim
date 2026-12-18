@@ -21,19 +21,43 @@ struct RecordedSwimTests {
         #expect(replay.estimatedLapCounts == [2, 4, 4, 4, 4, 2])
     }
 
+    @Test("Dec 18 pool swim: the swimmer's own countdowns and button presses")
+    func december18PoolSwim() throws {
+        let replay = try replay(recording: "2026-12-18-pool-swim")
+
+        let sets = replay.engine.completedSets
+        #expect(sets.map(\.lapCount) == [4, 4, 2, 2, 4, 4, 4, 4])
+        #expect(sets.map(\.endResolution) == [
+            .appleFallback, .appleLastLap, .sideButtonMatchedTap, .sideButtonMatchedTap,
+            .appleLastLap, .sideButtonMatchedTap, .sideButtonMatchedTap, .sideButtonMatchedTap,
+        ])
+        #expect(sets.map { ($0.adjustedEndElapsed * 10).rounded() / 10 } == [
+            138.4, 335.1, 494.4, 649.5, 848.1, 1079.8, 1244.8, 1498.0,
+        ])
+        #expect((sets.first?.adjustedStartElapsed).map { ($0 * 10).rounded() / 10 } == 32.8)
+    }
+
     private struct Replay {
         let engine: SetTimingEngine
         let estimatedLapCounts: [Int]
     }
 
-    private func replay(recording name: String, buttonPresses: [TimeInterval]) throws -> Replay {
+    private func replay(recording name: String, buttonPresses: [TimeInterval] = []) throws -> Replay {
         enum Input {
             case sample(AccelerometerSample)
             case appleEvent(RawSwimEvent)
+            case countdownGo(TimeInterval)
             case buttonPress(TimeInterval)
         }
+        let recordedInputs = try loadAppleEvents(name: name).map { event -> (TimeInterval, Input) in
+            switch event.kind {
+            case .marker: (event.startElapsed, .countdownGo(event.startElapsed))
+            case .pauseOrResumeRequest: (event.startElapsed, .buttonPress(event.startElapsed))
+            default: (event.recordedAtElapsed, .appleEvent(event))
+            }
+        }
         let inputs = try (loadSamples(name: name).map { ($0.elapsed, Input.sample($0)) }
-            + loadAppleEvents(name: name).map { ($0.recordedAtElapsed, Input.appleEvent($0)) }
+            + recordedInputs
             + buttonPresses.map { ($0, Input.buttonPress($0)) })
             .sorted { $0.0 < $1.0 }
 
@@ -48,19 +72,17 @@ struct RecordedSwimTests {
                 recentSamples.removeAll { $0.elapsed < sample.elapsed - 5 }
                 engine.advanceClock(to: sample.elapsed)
             case let .appleEvent(event):
-                if event.metadataSummary["intent"] == "actionButtonCountdownGo" {
-                    engine.recordCountdownGo(at: event.startElapsed)
-                } else {
-                    engine.handleRawEvent(event)
-                }
+                engine.handleRawEvent(event)
+            case let .countdownGo(elapsed):
+                engine.startSet(at: elapsed)
             case let .buttonPress(elapsed):
-                engine.recordSetEndPress(at: elapsed, wallTouch: finder.strongestTouch(before: elapsed, in: recentSamples))
-                if case let .waitingForLastLap(estimatedSet) = engine.phase {
+                engine.endSet(pressedAt: elapsed, wallTouch: finder.strongestTouch(before: elapsed, in: recentSamples))
+                if let estimatedSet = engine.estimatedSet {
                     estimatedLapCounts.append(estimatedSet.lapCount)
                 }
             }
         }
-        engine.finalizeOpenSetIfNeeded(at: inputs.last?.0 ?? 0)
+        engine.finishOpenSet(at: inputs.last?.0 ?? 0)
         return Replay(engine: engine, estimatedLapCounts: estimatedLapCounts)
     }
 

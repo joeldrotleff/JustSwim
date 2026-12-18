@@ -15,8 +15,8 @@ struct HealthKitWorkoutEventTests {
         engine.handleRawEvent(
             RawSwimEvent(kind: .lap, startElapsed: 28.0, endElapsed: 28.0, recordedAtElapsed: 28.2, strokeStyle: .freestyle)
         )
-        engine.recordSetEndPress(
-            at: 56.0,
+        engine.endSet(
+            pressedAt: 56.0,
             wallTouch: WallTapCandidate(elapsed: 55.0, peakAcceleration: 4.5, thresholdUsed: 2.5, accepted: true, source: .accelerometer)
         )
         let setResult = engine.handleRawEvent(
@@ -43,6 +43,44 @@ struct HealthKitWorkoutEventTests {
         let segment = AdjustedWorkoutInterval(kind: .segment, startElapsed: 30, endElapsed: 30, strokeStyle: .freestyle)
 
         #expect(try makeEvent(segment) == nil)
+    }
+
+    @Test("The workout's average speed counts only the corrected set times, not the rest between sets")
+    func averageSwimmingSpeedLeavesOutRest() throws {
+        let record = WorkoutDebugRecord(
+            startedAt: workoutStart,
+            endedAt: workoutStart.addingTimeInterval(600),
+            totalElapsed: 600,
+            pool: PoolConfiguration(length: 25, unit: .yards),
+            sets: [swimSet(yards: 50, from: 0, to: 48), swimSet(yards: 100, from: 200, to: 302)],
+            rawEvents: [],
+            accelerometerSamples: [],
+            heartRateZones: [],
+            averageHeartRate: nil,
+            activeCalories: 0,
+            settingsSnapshot: .default
+        )
+
+        let speed = try #require(record.averageSwimmingSpeed)
+
+        #expect(speed.doubleValue(for: HKUnit.yard().unitDivided(by: .second())) == 1.0)
+    }
+
+    private func swimSet(yards: Int, from start: TimeInterval, to end: TimeInterval) -> CompletedSwimSet {
+        CompletedSwimSet(
+            setNumber: 1,
+            lapCount: yards / 25,
+            distance: yards,
+            poolUnit: .yards,
+            appleStartElapsed: start,
+            appleEndElapsed: end,
+            adjustedStartElapsed: start,
+            adjustedEndElapsed: end,
+            wallTapElapsed: end,
+            endResolution: .sideButtonMatchedTap,
+            usedFallbackEndTime: false,
+            strokeStyle: .freestyle
+        )
     }
 
     private func makeEvent(_ interval: AdjustedWorkoutInterval) throws -> HKWorkoutEvent? {

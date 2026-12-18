@@ -13,8 +13,11 @@ struct ActiveWorkoutContainerView: View {
                 SwimMetricsView()
                     .tag(0)
 
-                HeartRateZonesView()
+                SetListView()
                     .tag(1)
+
+                HeartRateZonesView()
+                    .tag(2)
             }
             .tabViewStyle(.verticalPage)
             .tag(1)

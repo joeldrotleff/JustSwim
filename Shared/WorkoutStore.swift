@@ -28,9 +28,6 @@ final class WorkoutStore {
     private var timerTask: Task<Void, Never>?
     private var noticeClearTask: Task<Void, Never>?
     private var setCountdownTask: Task<Void, Never>?
-    private var unsavedIntervals: [AdjustedWorkoutInterval] = []
-    private var unsavedSetID: UUID?
-    private var saveIntervalsTask: Task<Void, Never>?
 
     init(device: WorkoutDevice) {
         self.device = device
@@ -54,16 +51,6 @@ final class WorkoutStore {
 
     var pool: PoolConfiguration {
         settings.pool
-    }
-
-    var intervalCountdown: IntervalCountdownState {
-        guard isWorkoutActive, !isPaused else { return .hidden }
-        switch engine.phase {
-        case .ready, .waitingForLastLap, .resting:
-            return IntervalCountdownState.evaluate(elapsed: elapsed)
-        case .swimming:
-            return .hidden
-        }
     }
 
     func prepare() async {
@@ -138,6 +125,7 @@ final class WorkoutStore {
 
     func togglePause() {
         guard isWorkoutActive else { return }
+        cancelSetCountdown()
         elapsed = currentElapsed
         isPaused.toggle()
         clock.set(elapsed, isRunning: !isPaused)
@@ -153,29 +141,15 @@ final class WorkoutStore {
         device.enableWaterLock()
     }
 
-    func startSetCountdown() {
-        guard setCountdownTask == nil, !isEndingWorkout else { return }
-        if !isWorkoutActive {
-            startWorkout()
-        } else if isPaused {
-            togglePause()
-        }
-        setCountdownTask = Task {
-            await runSetCountdown()
-            setCountdownTask = nil
-        }
-    }
-
     func endWorkout() {
         guard isWorkoutActive else { return }
-        setCountdownTask?.cancel()
+        cancelSetCountdown()
         timerTask?.cancel()
         timerTask = nil
 
         let finalElapsed = currentElapsed
-        saveUnsavedIntervals()
-        if let flushed = engine.finalizeOpenSetIfNeeded(at: finalElapsed) {
-            device.saveCorrectedIntervals(flushed.adjustedIntervals)
+        if let result = engine.finishOpenSet(at: finalElapsed) {
+            device.saveCorrectedIntervals(result.adjustedIntervals)
         }
         let record = WorkoutDebugRecord(
             id: activeWorkoutID,
@@ -216,28 +190,62 @@ final class WorkoutStore {
         elapsed(at: .now)
     }
 
-    private func runSetCountdown() async {
-        for secondsLeft in stride(from: SetStartCountdown.startingSeconds, to: 0, by: -1) {
-            setStartCountdown = SetStartCountdown(secondsLeft: secondsLeft)
+    private func pressSideButtons(at pressElapsed: TimeInterval) {
+        guard isWorkoutActive, !isPaused else { return }
+        if setCountdownTask != nil {
+            cancelSetCountdown()
             device.play(.click)
+            return
+        }
+        switch engine.mode {
+        case .resting:
+            startSetCountdown()
+        case .swimming:
+            endSet(pressedAt: pressElapsed)
+        }
+    }
+
+    private func startSetCountdown() {
+        setCountdownTask = Task {
+            for secondsLeft in stride(from: SetStartCountdown.startingSeconds, to: 0, by: -1) {
+                setStartCountdown = SetStartCountdown(secondsLeft: secondsLeft)
+                device.play(.click)
+                try? await Task.sleep(for: .seconds(1))
+                guard !Task.isCancelled else { return }
+            }
+            let go = SetStartCountdown(secondsLeft: 0)
+            setStartCountdown = go
+            setCountdownTask = nil
+            engine.startSet(at: currentElapsed)
+            device.play(.start)
             try? await Task.sleep(for: .seconds(1))
-            guard !Task.isCancelled, isWorkoutActive else {
+            if setStartCountdown == go {
                 setStartCountdown = nil
-                return
             }
         }
-        setStartCountdown = SetStartCountdown(secondsLeft: 0)
-        engine.recordCountdownGo(at: currentElapsed)
-        device.play(.start)
-        try? await Task.sleep(for: .seconds(1))
+    }
+
+    private func cancelSetCountdown() {
+        setCountdownTask?.cancel()
+        setCountdownTask = nil
         setStartCountdown = nil
+    }
+
+    private func endSet(pressedAt pressElapsed: TimeInterval) {
+        setStartCountdown = nil
+        let wallTouch = wallTouchFinder.strongestTouch(before: pressElapsed, in: recentSamplesPreview)
+        if let result = engine.endSet(pressedAt: pressElapsed, wallTouch: wallTouch) {
+            handleFinishedSet(result)
+        } else {
+            device.play(.click)
+        }
     }
 
     private func handleAppleEvent(_ event: RawSwimEvent) {
         guard isWorkoutActive else { return }
 
         if event.kind == .pauseOrResumeRequest {
-            handleSetEndPress(at: event.startElapsed)
+            pressSideButtons(at: event.startElapsed)
             return
         }
 
@@ -246,38 +254,9 @@ final class WorkoutStore {
         }
     }
 
-    private func handleSetEndPress(at pressElapsed: TimeInterval) {
-        guard !isPaused else { return }
-        let wallTouch = wallTouchFinder.strongestTouch(before: pressElapsed, in: recentSamplesPreview)
-        if let result = engine.recordSetEndPress(at: pressElapsed, wallTouch: wallTouch) {
-            handleFinishedSet(result)
-        } else {
-            device.play(.click)
-        }
-    }
-
     private func handleFinishedSet(_ result: SetFinalizationResult) {
-        if unsavedSetID != result.completedSet.id {
-            saveUnsavedIntervals()
-        }
-        unsavedSetID = result.completedSet.id
-        unsavedIntervals = result.adjustedIntervals
+        device.saveCorrectedIntervals(result.adjustedIntervals)
         device.play(result.completedSet.usedFallbackEndTime ? .notification : .success)
-        saveIntervalsTask?.cancel()
-        let window = engine.lateSetEndWindow
-        saveIntervalsTask = Task {
-            try? await Task.sleep(for: .seconds(window))
-            guard !Task.isCancelled else { return }
-            saveUnsavedIntervals()
-        }
-    }
-
-    private func saveUnsavedIntervals() {
-        saveIntervalsTask?.cancel()
-        saveIntervalsTask = nil
-        guard !unsavedIntervals.isEmpty else { return }
-        device.saveCorrectedIntervals(unsavedIntervals)
-        unsavedIntervals = []
     }
 
     private func processAccelerometerSample(_ sample: AccelerometerSample) {

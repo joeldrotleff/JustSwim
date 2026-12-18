@@ -32,27 +32,7 @@ struct StartPoolSwimIntent: StartWorkoutIntent {
 
     @MainActor
     func perform() async throws -> some IntentResult {
-        store.startSetCountdown()
-        return .result(actionButtonIntent: StartSetCountdownIntent())
-    }
-
-    static func donateActionButtonCountdown() {
-        IntentDonationManager.shared.donate(
-            intent: StartPoolSwimIntent(),
-            result: .result(actionButtonIntent: StartSetCountdownIntent())
-        )
-    }
-}
-
-struct StartSetCountdownIntent: AppIntent {
-    static let title: LocalizedStringResource = "Start Set Countdown"
-    static let openAppWhenRun = true
-
-    @Dependency private var store: WorkoutStore
-
-    @MainActor
-    func perform() async throws -> some IntentResult {
-        store.startSetCountdown()
-        return .result(actionButtonIntent: StartSetCountdownIntent())
+        store.startWorkout()
+        return .result()
     }
 }

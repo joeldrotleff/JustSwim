@@ -38,15 +38,6 @@ public enum SwimFormatting {
         return String(format: "%.1fs", remainder)
     }
 
-    public static func formatSignedDelta(_ seconds: TimeInterval) -> String {
-        guard seconds.isFinite else { return "0.0s" }
-        if abs(seconds) < 0.05 {
-            return "0.0s"
-        }
-        let sign = seconds > 0 ? "+" : "-"
-        return String(format: "%@%.1fs", sign, abs(seconds))
-    }
-
     public static func equivalentPacePer100(distance: Int, duration: TimeInterval) -> TimeInterval? {
         guard distance > 0, duration > 0 else { return nil }
         return duration / (Double(distance) / 100.0)

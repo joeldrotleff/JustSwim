@@ -11,9 +11,9 @@ enum SwimScenario: String, CaseIterable, Identifiable {
 
     var title: String {
         switch self {
-        case .touchThenSideButtons: "2 laps · wall touch, then side buttons"
-        case .sideButtonsWithoutTouch: "4 laps · side buttons, no wall touch"
-        case .noButtonPress: "2 laps · no button press"
+        case .touchThenSideButtons: "2 laps · side buttons, then wall touch and side buttons"
+        case .sideButtonsWithoutTouch: "4 laps · side buttons, then side buttons with no wall touch"
+        case .noButtonPress: "2 laps · no button presses"
         }
     }
 }
@@ -39,8 +39,8 @@ final class SwimSimulator {
         watch.workoutElapsed ?? 0
     }
 
-    func pressActionButton() {
-        store.startSetCountdown()
+    func pressSideButtons() {
+        watch.sendAppleEvent(.pauseOrResumeRequest, start: now, end: now)
     }
 
     func pushOff() {
@@ -78,11 +78,6 @@ final class SwimSimulator {
         }
     }
 
-    func skipToCountdown() {
-        let nextMark = max(15, ((now + 3.1) / 15).rounded(.up) * 15)
-        watch.jumpClock(by: max(0.1, nextMark - 3 - now))
-    }
-
     func run(_ scenario: SwimScenario) {
         scenarioTask?.cancel()
         runningScenario = scenario
@@ -106,10 +101,6 @@ final class SwimSimulator {
         pressSideButtons()
     }
 
-    private func pressSideButtons() {
-        watch.sendAppleEvent(.pauseOrResumeRequest, start: now, end: now)
-    }
-
     private func appleEndsSet(at end: TimeInterval) {
         guard store.isWorkoutActive else { return }
         let start = appleSetStart ?? max(0, end - lapSeconds)
@@ -126,8 +117,7 @@ final class SwimSimulator {
 
         switch scenario {
         case .touchThenSideButtons:
-            skipToCountdown()
-            try await wait(3.2)
+            try await countDownToSetStart()
             pushOff()
             try await swimLaps(2)
             touchWallThenPressSideButtons()
@@ -136,7 +126,7 @@ final class SwimSimulator {
             appleEndsSet(at: now)
 
         case .sideButtonsWithoutTouch:
-            jumpToNextMark()
+            try await countDownToSetStart()
             pushOff()
             try await swimLaps(4)
             pressSideButtons()
@@ -151,6 +141,11 @@ final class SwimSimulator {
             try await wait(1)
             appleEndsSet(at: now)
         }
+    }
+
+    private func countDownToSetStart() async throws {
+        pressSideButtons()
+        try await wait(Double(SetStartCountdown.startingSeconds) + 0.2)
     }
 
     private func swimLaps(_ count: Int) async throws {

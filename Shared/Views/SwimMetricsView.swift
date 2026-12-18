@@ -7,24 +7,21 @@ struct SwimMetricsView: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 0) {
-            topBadgeRow
+            WorkoutPageHeader()
 
             Spacer(minLength: 4)
 
             VStack(alignment: .leading, spacing: -4) {
                 elapsedRow
 
-                switch store.engine.phase {
-                case let .waitingForLastLap(estimatedSet):
-                    restingRows(lastSet: estimatedSet, isEstimate: true)
-                case let .resting(lastSet):
-                    restingRows(lastSet: lastSet, isEstimate: false)
-                case .ready, .swimming:
+                if let lastSet = restingSet {
+                    restingRows(lastSet: lastSet, isEstimate: store.engine.estimatedSet != nil)
+                } else {
                     activeSwimRows
                 }
             }
 
-            if case let .resting(lastSet) = store.engine.phase, let warning = endWarning(for: lastSet) {
+            if store.engine.estimatedSet == nil, let lastSet = restingSet, let warning = endWarning(for: lastSet) {
                 Text(warning)
                     .font(.system(size: 13, weight: .semibold, design: .rounded))
                     .foregroundStyle(SwimPalette.warningAmber)
@@ -48,29 +45,9 @@ struct SwimMetricsView: View {
         .opacity(isLuminanceReduced ? 0.65 : 1.0)
     }
 
-    private var topBadgeRow: some View {
-        let countdown = store.intervalCountdown
-
-        return HStack(alignment: .center, spacing: 8) {
-            DuckBadge(size: 38)
-
-            if countdown.isVisible, !isLuminanceReduced {
-                TrafficLightCountdownView(state: countdown)
-                    .transition(.opacity.combined(with: .scale(scale: 0.9)))
-            }
-
-            Spacer(minLength: 4)
-
-            if store.isPaused {
-                Text("PAUSED")
-                    .font(.system(size: 11, weight: .bold, design: .rounded))
-                    .foregroundStyle(.black)
-                    .padding(.horizontal, 7)
-                    .padding(.vertical, 2)
-                    .background(SwimPalette.workoutYellow, in: Capsule())
-            }
-        }
-        .animation(.smooth(duration: 0.2), value: countdown.isVisible)
+    private var restingSet: CompletedSwimSet? {
+        guard store.engine.mode == .resting else { return nil }
+        return store.engine.estimatedSet ?? store.engine.lastCompletedSet
     }
 
     private var elapsedRow: some View {
@@ -108,7 +85,7 @@ struct SwimMetricsView: View {
         switch set.endResolution {
         case .sideButtonMatchedTap: nil
         case .sideButtonFallback: "Wall touch not found"
-        case .appleFallback: "Apple's set time"
+        case .appleLastLap, .appleFallback: "Apple's set time"
         }
     }
 
@@ -144,13 +121,13 @@ struct SwimMetricsView: View {
             .lineLimit(1)
             .minimumScaleFactor(0.75)
 
-            if !isEstimate {
-                Text(SwimFormatting.formatSignedDelta(lastSet.correction))
-                    .font(.system(size: 14, weight: .semibold, design: .rounded))
-                    .monospacedDigit()
-                    .foregroundStyle(SwimPalette.poolCyan)
-                    .padding(.top, 3)
-            }
+            Text("\(lastSet.distance) \(lastSet.poolUnit.shortLabel.uppercased()) IN \(SwimFormatting.formatPreciseDuration(lastSet.adjustedDuration))")
+                .font(.system(size: 15, weight: .semibold, design: .rounded))
+                .monospacedDigit()
+                .foregroundStyle(SwimPalette.poolCyan.opacity(isEstimate ? 0.55 : 1))
+                .lineLimit(1)
+                .minimumScaleFactor(0.75)
+                .padding(.top, 3)
         }
         .padding(.top, 2)
     }
@@ -186,22 +163,5 @@ struct SwimMetricsView: View {
     private var formattedHeartRate: String {
         guard let bpm = store.heartRateTracker.currentHeartRate else { return "--" }
         return "\(Int(bpm.rounded()))"
-    }
-}
-
-private struct TrafficLightCountdownView: View {
-    let state: IntervalCountdownState
-
-    var body: some View {
-        HStack(spacing: 6) {
-            TrafficLightsView(litLight: state.litLight, lightSize: 11)
-
-            if state.showsGoText {
-                Text("Go!")
-                    .font(.system(size: 14, weight: .bold, design: .rounded))
-                    .foregroundStyle(SwimPalette.workoutGreen)
-            }
-        }
-        .accessibilityLabel(state.showsGoText ? "Go" : "Countdown to the next 15 second mark")
     }
 }

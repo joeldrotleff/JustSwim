@@ -17,6 +17,7 @@ struct SimulatorView: View {
 private enum WatchPage: String, CaseIterable, Identifiable {
     case controls = "Controls"
     case metrics = "Metrics"
+    case sets = "Sets"
     case heartRate = "Heart Rate"
 
     var id: String { rawValue }
@@ -69,6 +70,7 @@ private struct VirtualWatchColumn: View {
             switch page {
             case .controls: WorkoutControlsView()
             case .metrics: SwimMetricsView()
+            case .sets: SetListView()
             case .heartRate: HeartRateZonesView()
             }
         }
@@ -135,9 +137,10 @@ private struct SwimControlsColumn: View {
 
         VStack(alignment: .leading, spacing: 22) {
             section("Swim") {
-                actionButton("Action button (3-2-1)", key: "a", systemImage: "button.angledtop.vertical.left.press.fill") {
-                    simulator.pressActionButton()
+                actionButton("Side buttons (start or end set)", key: "b", systemImage: "button.vertical.right.press.fill") {
+                    simulator.pressSideButtons()
                 }
+                .disabled(!isActive)
                 actionButton("Push off", key: "p", systemImage: "figure.pool.swim") {
                     simulator.pushOff()
                 }
@@ -160,7 +163,7 @@ private struct SwimControlsColumn: View {
                 ) {
                     simulator.endSet()
                 }
-                .disabled(!isActive || simulator.isWaitingForAppleToEndSet)
+                .disabled(!isActive || simulator.isWaitingForAppleToEndSet || simulator.store.engine.mode != .swimming)
                 HStack {
                     Text("Apple detects the end")
                     Spacer()
@@ -170,11 +173,7 @@ private struct SwimControlsColumn: View {
                 }
             }
 
-            section("Clock and heart rate") {
-                actionButton("Skip to next countdown", key: "k", systemImage: "forward.fill") {
-                    simulator.skipToCountdown()
-                }
-                .disabled(!isActive)
+            section("Heart rate") {
                 HStack {
                     Image(systemName: "heart.fill")
                         .foregroundStyle(.red)
