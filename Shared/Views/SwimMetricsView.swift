@@ -120,14 +120,6 @@ struct SwimMetricsView: View {
             }
             .lineLimit(1)
             .minimumScaleFactor(0.75)
-
-            Text("\(lastSet.distance) \(lastSet.poolUnit.shortLabel.uppercased()) IN \(SwimFormatting.formatPreciseDuration(lastSet.adjustedDuration))")
-                .font(.system(size: 15, weight: .semibold, design: .rounded))
-                .monospacedDigit()
-                .foregroundStyle(SwimPalette.poolCyan.opacity(isEstimate ? 0.55 : 1))
-                .lineLimit(1)
-                .minimumScaleFactor(0.75)
-                .padding(.top, 3)
         }
         .padding(.top, 2)
     }

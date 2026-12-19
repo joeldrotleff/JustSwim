@@ -18,7 +18,6 @@ struct SetListView: View {
                 columns(
                     Text("SET"),
                     Text(store.pool.unit.shortLabel.uppercased()),
-                    Text("TIME"),
                     Text("/\(store.pool.unit.paceUnitLabel.uppercased())")
                 )
                 .font(.system(size: 11, weight: .bold, design: .rounded))
@@ -56,27 +55,30 @@ struct SetListView: View {
             Text("\(set.setNumber)")
                 .foregroundStyle(.secondary),
             Text("\(set.distance)"),
-            Text(SwimFormatting.formatPreciseDuration(set.adjustedDuration))
-                .foregroundStyle(set.endResolution == .sideButtonMatchedTap ? .white : SwimPalette.warningAmber),
             Text(SwimFormatting.formatPace(set.pacePer100))
-                .foregroundStyle(isBest ? SwimPalette.workoutGreen : .white)
+                .foregroundStyle(paceColor(for: set, isBest: isBest))
         )
         .font(.system(size: 17, weight: .semibold, design: .rounded))
         .monospacedDigit()
         .opacity(isEstimate ? 0.5 : 1)
     }
 
+    private func paceColor(for set: CompletedSwimSet, isBest: Bool) -> Color {
+        if isBest {
+            return SwimPalette.workoutGreen
+        }
+        return set.endResolution == .sideButtonMatchedTap ? .white : SwimPalette.warningAmber
+    }
+
     private func columns(
         _ setNumber: some View,
         _ distance: some View,
-        _ time: some View,
         _ pace: some View
     ) -> some View {
         HStack(spacing: 4) {
-            setNumber.frame(width: 22, alignment: .leading)
-            distance.frame(width: 38, alignment: .trailing)
-            time.frame(maxWidth: .infinity, alignment: .trailing)
-            pace.frame(width: 44, alignment: .trailing)
+            setNumber.frame(width: 30, alignment: .leading)
+            distance.frame(maxWidth: .infinity, alignment: .trailing)
+            pace.frame(maxWidth: .infinity, alignment: .trailing)
         }
         .lineLimit(1)
         .minimumScaleFactor(0.7)
